@@ -1,0 +1,72 @@
+{
+  "runes": [
+    {
+      "id": "rune_ember_lance",
+      "element": "fire",
+      "kind": "element",
+      "nameKey": "rune.ember_lance.name",
+      "descKey": "rune.ember_lance.desc",
+      "archetype": "lance",
+      "fx": "fire",
+      "manaCost": 22.0,
+      "damage": 28.0,
+      "speed": 320.0,
+      "radius": 5.0,
+      "lifetime": 0.75,
+      "explosionRadius": 0.0,
+      "knockback": 60.0,
+      "pierce": 99,
+      "sprite": "lance",
+      "spriteScale": 1.0,
+      "effect": "burn",
+      "effectChance": 1.0,
+      "effectDuration": 3.0,
+      "timeLimit": 4.0,
+      "threshold": 0.62,
+      "glyph": [
+        [0.22, 0.10],
+        [0.42, 0.36],
+        [0.29, 0.46],
+        [0.60, 0.58],
+        [0.47, 0.68],
+        [0.80, 0.90]
+      ]
+    },
+    {
+      "id": "rune_cinder_ring",
+      "element": "fire",
+      "kind": "element",
+      "nameKey": "rune.cinder_ring.name",
+      "descKey": "rune.cinder_ring.desc",
+      "archetype": "nova",
+      "fx": "fire",
+      "manaCost": 26.0,
+      "damage": 22.0,
+      "speed": 0.0,
+      "radius": 46.0,
+      "lifetime": 0.0,
+      "explosionRadius": 0.0,
+      "knockback": 155.0,
+      "pierce": 0,
+      "sprite": "",
+      "spriteScale": 1.0,
+      "effect": "burn",
+      "effectChance": 1.0,
+      "effectDuration": 2.5,
+      "timeLimit": 4.2,
+      "threshold": 0.62,
+      "glyph": [
+        [0.50, 0.88],
+        [0.73, 0.75],
+        [0.86, 0.50],
+        [0.74, 0.25],
+        [0.50, 0.11],
+        [0.26, 0.25],
+        [0.14, 0.50],
+        [0.26, 0.75],
+        [0.50, 0.88],
+        [0.50, 0.60]
+      ]
+    }
+  ]
+}

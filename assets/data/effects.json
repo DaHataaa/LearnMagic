@@ -1,0 +1,45 @@
+{
+  "effects": [
+    {
+      "id": "burn",
+      "nameKey": "effect.burn",
+      "kind": "dot",
+      "duration": 3.0,
+      "tickInterval": 0.5,
+      "dps": 5.0,
+      "speedMult": 1.0,
+      "color": "#ff9a3d"
+    },
+    {
+      "id": "slow",
+      "nameKey": "effect.slow",
+      "kind": "slow",
+      "duration": 2.5,
+      "tickInterval": 0.5,
+      "dps": 0.0,
+      "speedMult": 0.5,
+      "color": "#7fd6f2"
+    },
+    {
+      "id": "stagger",
+      "nameKey": "effect.stagger",
+      "kind": "stun",
+      "duration": 0.8,
+      "tickInterval": 0.5,
+      "dps": 0.0,
+      "speedMult": 0.0,
+      "color": "#ffe08a"
+    },
+    {
+      "id": "knockback",
+      "nameKey": "effect.knockback",
+      "kind": "instant",
+      "duration": 0.0,
+      "tickInterval": 0.5,
+      "dps": 0.0,
+      "force": 150.0,
+      "speedMult": 1.0,
+      "color": "#d9f4ee"
+    }
+  ]
+}

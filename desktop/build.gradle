@@ -1,0 +1,58 @@
+plugins {
+    id 'application'
+}
+
+ext.gdxVersion = '1.14.2'
+
+dependencies {
+    implementation project(':core')
+    implementation "com.badlogicgames.gdx:gdx:$gdxVersion"
+    implementation "com.badlogicgames.gdx:gdx-backend-lwjgl3:$gdxVersion"
+    runtimeOnly "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-desktop"
+    implementation "com.badlogicgames.gdx:gdx-freetype:$gdxVersion"
+    runtimeOnly "com.badlogicgames.gdx:gdx-freetype-platform:$gdxVersion:natives-desktop"
+}
+
+application {
+    mainClass = 'com.learnmagic.desktop.DesktopLauncher'
+}
+
+tasks.named('run') {
+    workingDir = rootProject.projectDir
+    systemProperty 'file.encoding', 'UTF-8'
+    // Example: gradlew :desktop:run --args="--lang ru --demo --autoClose 12 --screenshot C:/tmp/shot.png --screenshotAfter 3"
+}
+
+// Self-contained runnable jar: desktop classes + core (with assets) + all dependencies and natives.
+// Output: build/dist/LearnMagic-<version>.jar; this exact file is published as the GitHub release asset
+// and downloaded by the in-game updater.
+tasks.register('fatJar', Jar) {
+    group = 'distribution'
+    description = 'Builds the standalone runnable jar (build/dist/LearnMagic-<version>.jar).'
+    archiveBaseName = 'LearnMagic'
+    archiveVersion = "${project.version}"
+    destinationDirectory = rootProject.layout.buildDirectory.dir('dist')
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    manifest {
+        attributes 'Main-Class': application.mainClass.get(),
+                'Implementation-Title': 'Learn Magic',
+                'Implementation-Version': project.version
+    }
+    from sourceSets.main.output
+    dependsOn configurations.runtimeClasspath
+    from {
+        configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) }
+    }
+    exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'META-INF/INDEX.LIST', 'module-info.class'
+}
+
+// End-to-end check of the in-game updater against the latest GitHub release:
+//   gradlew :desktop:updateSelfTest --args="0.9.0 --download"
+tasks.register('updateSelfTest', JavaExec) {
+    group = 'verification'
+    description = 'Checks the in-game updater against GitHub (optional args: "<currentVersion> --download").'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.learnmagic.desktop.UpdateSelfTest'
+    workingDir = rootProject.layout.buildDirectory.dir('updtest').get().asFile
+    doFirst { workingDir.mkdirs() }
+}
