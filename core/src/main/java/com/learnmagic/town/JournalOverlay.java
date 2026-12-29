@@ -148,8 +148,10 @@ public final class JournalOverlay {
         int learned = 0;
         LibraryBook.Chapter[] chs = LibraryBook.chapters();
         for (LibraryBook.Chapter c : chs) if (run.learned(c.id)) learned++;
-        String kHead = game.loc.t("dlg.journal.knowledge") + "   " + game.loc.f("dlg.journal.knowledge.count", learned, chs.length);
-        text(batch, game.fonts.small, kHead, x, cy, tmp.set(0.86f, 0.76f, 0.56f, 0.95f), false);
+        text(batch, game.fonts.small, game.loc.t("dlg.journal.knowledge"), x, cy, tmp.set(0.86f, 0.76f, 0.56f, 0.95f), false);
+        String kCount = game.loc.f("dlg.journal.knowledge.count", learned, chs.length);
+        layout.setText(game.fonts.small, kCount);
+        text(batch, game.fonts.small, kCount, x + colW - layout.width, cy, tmp.set(0.72f, 0.68f, 0.62f, 0.95f), false);
         cy -= 20f;
         if (learned == 0) {
             wrapped(batch, game.fonts.small, game.loc.t("dlg.journal.knowledge.none"), x + 4f, cy, colW - 4f, LINE_SMALL,

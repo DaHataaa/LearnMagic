@@ -146,7 +146,7 @@ public final class ShopScreen extends ScreenAdapter {
 
     private float[] buttonRect(int i) {
         float[] r = cardRect(i);
-        return new float[]{r[0] + r[2] - 58f, r[1] + 8f, 52f, 22f};
+        return new float[]{r[0] + r[2] - 58f, r[1] + 5f, 52f, 20f};
     }
 
     private static boolean inRect(float mx, float my, float x, float y, float w, float h) {
@@ -454,7 +454,11 @@ public final class ShopScreen extends ScreenAdapter {
                 val = (n >= 0 ? "+" : "-") + Math.abs(n) + "%";
             }
             if (sb.length() > 0) sb.append(" · ");
-            sb.append(game.loc.t("tree.short." + sid)).append(' ').append(val);
+            // short, unambiguous labels for the card line (the totals sheet uses the longer tree labels)
+            String label = game.loc.t("tree.short." + sid);
+            if (WeaponTree.ST_PROJ_SPEED.equals(sid)) label = game.loc.t("shop.stat.projSpeed");
+            else if (PlayerMods.ST_PACE.equals(sid)) label = game.loc.t("shop.stat.pace");
+            sb.append(label).append(' ').append(val);
         }
         return sb.toString();
     }
@@ -480,40 +484,53 @@ public final class ShopScreen extends ScreenAdapter {
         TreeIcons.drawScaled(batch, game.art.white, d.icon, bx + 7f, by + 7f, 2f, tint,
                 tmp2.set(Math.min(1f, tint.r * 1.2f + 0.12f), Math.min(1f, tint.g * 1.2f + 0.12f), Math.min(1f, tint.b * 1.2f + 0.12f), 1f));
 
-        // name + bonuses (the text column stops before the price chip and the button)
-        float tx = x + 48f, tw = w - 48f - 100f;
-        text(batch, game.fonts.small, game.loc.t(d.nameKey), tx, top - 6f, tmp.set(1f, 0.93f, 0.82f, 1f), true);
-        wrapLines(game.fonts.tiny, statsText(d), tw);
-        float ly = top - 25f;
-        int lines = Math.min(2, wrapTmp.size());
-        for (int i = 0; i < lines; i++) {
-            text(batch, game.fonts.tiny, wrapTmp.get(i), tx, ly, tmp.set(0.84f, 0.8f, 0.74f, 0.94f), false);
-            ly -= 11f;
+        // top row: name on the left, price (orb sprite + ×N) right-aligned; the button sits in the
+        // bottom-right corner, so nothing can collide with the bonuses underneath the name
+        float tx = x + 48f, right = x + w - 10f;
+        String priceStr = "×" + d.price;
+        layout.setText(game.fonts.small, priceStr);
+        float px0 = right - 15f - layout.width - 16f;
+        // the name drops to the small type on narrow windows instead of running into the price
+        String nameStr = game.loc.t(d.nameKey);
+        layout.setText(game.fonts.small, nameStr);
+        boolean nameFits = layout.width <= px0 - 6f - tx;
+        text(batch, nameFits ? game.fonts.small : game.fonts.tiny, nameStr, tx, nameFits ? top - 6f : top - 8f,
+                tmp.set(1f, 0.93f, 0.82f, 1f), true);
+        int frame = (int) (wallTime * 6f);
+        String ownSprite = game.data.elements.get(TreeDef.ownIndex(run)).id;
+        batch.setColor(1f, 1f, 1f, afford || soldOut ? 1f : 0.7f);
+        batch.draw(game.art.orbRegion(ownSprite, frame), px0, top - 17f, 12f, 12f);
+        batch.setColor(Color.WHITE);
+        text(batch, game.fonts.small, priceStr, px0 + 15f, top - 6f,
+                soldOut ? tmp.set(0.6f, 0.57f, 0.58f, 0.9f) : (afford ? tmp.set(1f, 0.93f, 0.78f, 1f) : tmp.set(0.96f, 0.56f, 0.46f, 0.96f)), true);
+
+        // bonuses: one line across the card when it fits, otherwise two lines that stop before the button
+        float[] br = buttonRect(index);
+        String stats = statsText(d);
+        layout.setText(game.fonts.tiny, stats);
+        if (layout.width <= right - tx) {
+            text(batch, game.fonts.tiny, stats, tx, top - 23f, tmp.set(0.84f, 0.8f, 0.74f, 0.94f), false);
+        } else {
+            wrapLines(game.fonts.tiny, stats, br[0] - 6f - tx);
+            float ly = top - 23f;
+            int lines = Math.min(2, wrapTmp.size());
+            for (int i = 0; i < lines; i++) {
+                text(batch, game.fonts.tiny, wrapTmp.get(i), tx, ly, tmp.set(0.84f, 0.8f, 0.74f, 0.94f), false);
+                ly -= 11f;
+            }
         }
         if (d.consumable()) {
             String leftStr = game.loc.f("shop.left", stock);
             text(batch, game.fonts.tiny, leftStr, tx, top - 36f, soldOut ? tmp.set(0.62f, 0.58f, 0.6f, 0.9f) : tmp.set(0.68f, 0.64f, 0.6f, 0.92f), false);
         }
 
-        // price + buy button
-        float[] br = buttonRect(index);
-        String priceStr = "×" + d.price;
-        layout.setText(game.fonts.small, priceStr);
-        float pcx = br[0] - 8f - layout.width - 14f;
-        int frame = (int) (wallTime * 6f);
-        String ownSprite = game.data.elements.get(TreeDef.ownIndex(run)).id;
-        batch.setColor(1f, 1f, 1f, afford || soldOut ? 1f : 0.7f);
-        batch.draw(game.art.orbRegion(ownSprite, frame), pcx, y + 14f, 12f, 12f);
-        batch.setColor(Color.WHITE);
-        text(batch, game.fonts.small, priceStr, pcx + 14f, y + 24f,
-                soldOut ? tmp.set(0.6f, 0.57f, 0.58f, 0.9f) : (afford ? tmp.set(1f, 0.93f, 0.78f, 1f) : tmp.set(0.96f, 0.56f, 0.46f, 0.96f)), true);
-
+        // buy button (bottom-right corner of the card)
         boolean canClick = !soldOut;
         boolean bHov = hov && hoverButton && canClick;
         Draw.rect(batch, game.art.white, br[0], br[1], br[2], br[3], tmp.set(0.09f, 0.075f, 0.115f, canClick ? (bHov ? 1f : 0.92f) : 0.7f));
         Draw.frame(batch, game.art.white, br[0], br[1], br[2], br[3], 1f,
                 !canClick ? tmp.set(0.45f, 0.42f, 0.46f, 0.38f) : (bHov ? tmp.set(1f, 0.86f, 0.52f, 0.95f) : tmp.set(1f, 0.82f, 0.46f, 0.7f)));
-        ctext(batch, game.fonts.tiny, game.loc.t(soldOut ? "shop.owned" : "shop.buy"), br[0] + br[2] * 0.5f, br[1] + br[3] - 5f,
+        ctext(batch, game.fonts.tiny, game.loc.t(soldOut ? "shop.owned" : "shop.buy"), br[0] + br[2] * 0.5f, br[1] + br[3] - 6f,
                 canClick ? tmp.set(1f, 0.93f, 0.78f, 1f) : tmp.set(0.6f, 0.57f, 0.58f, 0.85f), bHov);
     }
 

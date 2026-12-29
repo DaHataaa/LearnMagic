@@ -347,7 +347,7 @@
   "tree.stat.quickDmg": "Quick cast",
   "tree.stat.chargedDmg": "Charged cast",
   "tree.stat.dash": "Dash",
-  "tree.short.projSpeed": "Speed",
+  "tree.short.projSpeed": "Projectile speed",
   "tree.short.pierce": "Pierce",
   "tree.short.explRadius": "Blast",
   "tree.short.secondBolt": "Twin bolt",
@@ -400,9 +400,9 @@
   "tree.stat.novaDmg": "Ring damage",
   "tree.stat.novaKnock": "Ring knockback",
   "tree.stat.secondNova": "Second ring",
-  "tree.short.lanceSpeed": "Speed",
+  "tree.short.lanceSpeed": "Lance speed",
   "tree.short.lanceDmg": "Lance dmg",
-  "tree.short.lanceLife": "Distance",
+  "tree.short.lanceLife": "Lance range",
   "tree.short.tripleLance": "Lance fan",
   "tree.short.traceTime": "Time",
   "tree.short.ease": "Threshold",
@@ -752,7 +752,7 @@
   "tree.stat.waveEcho": "Wave echo",
   "tree.short.guard": "Guard",
   "tree.stat.guard": "Damage guard",
-  "tree.short.pace": "Speed",
+  "tree.short.pace": "Move speed",
   "tree.stat.pace": "Movement speed",
   "weapon.grip_thrift.name": "Thrift",
   "weapon.grip_thrift.desc": "Each level lowers the mana cost of spells and runes by 3%.",
@@ -831,5 +831,7 @@
   "dlg.trainer.hall.t": "How do I train here?",
   "dlg.trainer.hall.1": "The hall is the training. While you stand here, your spells and runes hit the dummies as much as you like.",
   "dlg.trainer.hall.2": "No 'start' and no 'finish': step out of the door and it's over. Mana refills on its own and nothing hurts you here.",
-  "dlg.trainer.hall.3": "Hit either dummy — the left one or the right one."
+  "dlg.trainer.hall.3": "Hit either dummy — the left one or the right one.",
+  "shop.stat.pace": "Speed",
+  "shop.stat.projSpeed": "Projectiles"
 }

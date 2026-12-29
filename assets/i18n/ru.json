@@ -347,7 +347,7 @@
   "tree.stat.quickDmg": "Быстрый каст",
   "tree.stat.chargedDmg": "Заряженный каст",
   "tree.stat.dash": "Рывок",
-  "tree.short.projSpeed": "Скорость",
+  "tree.short.projSpeed": "Скорость снарядов",
   "tree.short.pierce": "Пробивание",
   "tree.short.explRadius": "Взрыв",
   "tree.short.secondBolt": "Второй снаряд",
@@ -400,9 +400,9 @@
   "tree.stat.novaDmg": "Урон кольца",
   "tree.stat.novaKnock": "Отбрасывание кольца",
   "tree.stat.secondNova": "Второе кольцо",
-  "tree.short.lanceSpeed": "Скорость",
+  "tree.short.lanceSpeed": "Скорость копья",
   "tree.short.lanceDmg": "Урон копья",
-  "tree.short.lanceLife": "Дальность",
+  "tree.short.lanceLife": "Дальность копья",
   "tree.short.tripleLance": "Веер копий",
   "tree.short.traceTime": "Время",
   "tree.short.ease": "Порог",
@@ -752,7 +752,7 @@
   "tree.stat.waveEcho": "Отголосок волны",
   "tree.short.guard": "Защита",
   "tree.stat.guard": "Защита от урона",
-  "tree.short.pace": "Скорость",
+  "tree.short.pace": "Скорость шага",
   "tree.stat.pace": "Скорость ходьбы",
   "weapon.grip_thrift.name": "Бережливость",
   "weapon.grip_thrift.desc": "Каждая ступень снижает расход маны на заклинания и руны на 3%.",
@@ -831,5 +831,7 @@
   "dlg.trainer.hall.t": "Как здесь тренируются?",
   "dlg.trainer.hall.1": "Зал — и есть тренировка. Пока ты здесь, заклинания и руны бьют по чучелам сколько угодно.",
   "dlg.trainer.hall.2": "Никаких «начать» и «закончить»: вышел за дверь — и всё. Мана восстанавливается сама, здоровье здесь не отнимают.",
-  "dlg.trainer.hall.3": "Бей по любому из двух чучел — и по левому, и по правому."
+  "dlg.trainer.hall.3": "Бей по любому из двух чучел — и по левому, и по правому.",
+  "shop.stat.pace": "Скорость",
+  "shop.stat.projSpeed": "Снаряды"
 }

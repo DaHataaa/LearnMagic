@@ -432,18 +432,9 @@ public final class Fx {
         for (DmgText t : texts) {
             float a = Math.max(0f, Math.min(1f, t.life / (t.maxLife * 0.55f)));
             tmp.set(t.color.r, t.color.g, t.color.b, t.color.a * a);
-            if (t.big) {
-                fonts.body.setColor(tmp);
-                layout.setText(fonts.body, t.text);
-                fonts.body.draw(batch, layout, t.x - layout.width * 0.5f, t.y);
-            } else {
-                fonts.small.setColor(tmp);
-                layout.setText(fonts.small, t.text);
-                fonts.small.draw(batch, layout, t.x - layout.width * 0.5f, t.y);
-            }
+            // the same pixel text look as every label in the game: warm lower edge + dark shadow
+            PixelText.centered(batch, layout, t.big ? fonts.body : fonts.small, t.text, t.x, t.y, tmp, true);
         }
-        fonts.body.setColor(Color.WHITE);
-        fonts.small.setColor(Color.WHITE);
     }
 
     // =========================================================================

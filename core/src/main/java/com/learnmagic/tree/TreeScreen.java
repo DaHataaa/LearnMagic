@@ -416,11 +416,12 @@ public final class TreeScreen extends ScreenAdapter {
     }
 
     private float equipTitleY() {
-        return slotCardRect(2)[1] - 15f;
+        return slotCardRect(2)[1] - 14f;
     }
 
     private float[] weaponCellRect() {
-        float top = equipTitleY() - 8f;
+        // 2 px of air between the "Equipment" caption (its glyphs reach 9 px below the line) and the weapon row
+        float top = equipTitleY() - 11f;
         return new float[]{colBX(), top - 24f, colBW(), 24f};
     }
 
