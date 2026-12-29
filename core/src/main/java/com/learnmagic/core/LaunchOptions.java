@@ -63,6 +63,8 @@ public final class LaunchOptions {
     public String element;
     /** Dev: teach every spell and rune at start (Slots tab / loadout screenshots). */
     public boolean learnAll;
+    /** Dev: open the main menu even when a dev scene / flag would normally skip it. */
+    public boolean menu;
     /** Dev: training-dummy practice auto-casts spells at the dummy (screenshots). */
     public boolean trainDemo;
     /** Dev: open the Book of Knowledge overlay right away in the library (screenshots). */

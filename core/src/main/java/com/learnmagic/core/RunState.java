@@ -78,6 +78,29 @@ public final class RunState {
     /** Battle loadout: rune ids placed in slots 3-4 (see gameplay.Loadout). */
     public ArrayList<String> runeSlots = new ArrayList<>();
 
+    /** True when a save file exists on disk (the main menu offers "Continue" only then). */
+    public static boolean hasSave() {
+        try {
+            return Gdx.files.external(PATH).exists();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
+     * Reads the saved run from disk as-is for the main menu (element, last scene) without
+     * normalizing or saving anything; null when there is no save or it cannot be parsed.
+     */
+    public static RunState peekSaved() {
+        try {
+            FileHandle fh = Gdx.files.external(PATH);
+            if (!fh.exists()) return null;
+            return new Gson().fromJson(fh.readString("UTF-8"), RunState.class);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     public static RunState loadOrNew(boolean fresh) {
         RunState r = null;
         if (!fresh) {

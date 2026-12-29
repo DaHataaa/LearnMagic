@@ -20,6 +20,7 @@ import com.badlogic.gdx.utils.BufferUtils;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.learnmagic.core.LaunchOptions;
 import com.learnmagic.core.LearnMagicGame;
+import com.learnmagic.core.MainMenuScreen;
 import com.learnmagic.core.RunState;
 import com.learnmagic.data.ElementDef;
 import com.learnmagic.data.SpellDef;
@@ -335,7 +336,7 @@ public final class InteriorScreen extends ScreenAdapter {
                 game.updateOverlay.update(dt, mouseLogicalX, mouseLogicalY, lmb, clickedNow, escKey,
                         Gdx.input.isKeyJustPressed(Input.Keys.ENTER) || Gdx.input.isKeyJustPressed(Input.Keys.SPACE),
                         Gdx.input.isKeyJustPressed(Input.Keys.R), viewWidth);
-                if (Gdx.input.isKeyJustPressed(Input.Keys.F1)) game.loc.toggle();
+                if (Gdx.input.isKeyJustPressed(Input.Keys.F1)) game.toggleLanguage();
             } else {
                 prevLmb = lmb;
                 if (uKey) {
@@ -346,9 +347,17 @@ public final class InteriorScreen extends ScreenAdapter {
                     openTree();
                     return;
                 }
-                if (Gdx.input.isKeyJustPressed(Input.Keys.F1)) game.loc.toggle();
+                if (Gdx.input.isKeyJustPressed(Input.Keys.F1)) game.toggleLanguage();
                 if (Gdx.input.isKeyJustPressed(Input.Keys.Q)) {
                     Gdx.app.exit();
+                    return;
+                }
+                if (Gdx.input.isKeyJustPressed(Input.Keys.M)) {
+                    // back to the main menu: the room is saved as the last place
+                    game.run.savedAt = "int_" + map.id;
+                    game.run.save();
+                    game.audio.play("ui_switch", 0.5f, 1.0f);
+                    game.switchScreen(new MainMenuScreen(game, options));
                     return;
                 }
                 if (Gdx.input.isKeyJustPressed(Input.Keys.F11)

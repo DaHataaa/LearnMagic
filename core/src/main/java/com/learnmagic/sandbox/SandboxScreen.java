@@ -236,7 +236,7 @@ public final class SandboxScreen extends ScreenAdapter {
                 game.updateOverlay.update(dt, mx, my, lmb, clicked, escKey,
                         Gdx.input.isKeyJustPressed(Input.Keys.ENTER) || Gdx.input.isKeyJustPressed(Input.Keys.SPACE),
                         Gdx.input.isKeyJustPressed(Input.Keys.R), viewWidth);
-                if (Gdx.input.isKeyJustPressed(Input.Keys.F1)) game.loc.toggle();
+                if (Gdx.input.isKeyJustPressed(Input.Keys.F1)) game.toggleLanguage();
             } else {
                 if (uKey) {
                     game.audio.play("ui_switch", 0.5f, 1.05f);
@@ -246,8 +246,18 @@ public final class SandboxScreen extends ScreenAdapter {
                     openTree();
                     return;
                 }
+                if (Gdx.input.isKeyJustPressed(Input.Keys.M)) {
+                    // back to the main menu: remember whether the hero was in the dark lands (demo runs never save)
+                    if (demo == null) {
+                        game.run.savedAt = arena.darkZone ? "clearing_dark" : "clearing";
+                        game.run.save();
+                    }
+                    game.audio.play("ui_switch", 0.5f, 1.0f);
+                    game.switchScreen(new com.learnmagic.core.MainMenuScreen(game, options));
+                    return;
+                }
                 if (Gdx.input.isKeyJustPressed(Input.Keys.F1)) {
-                    game.loc.toggle();
+                    game.toggleLanguage();
                 }
                 if (Gdx.input.isKeyJustPressed(Input.Keys.Q)) {
                     Gdx.app.exit();
@@ -350,7 +360,7 @@ public final class SandboxScreen extends ScreenAdapter {
         in.runeHeld = rune3 ? 0 : (rune4 ? 1 : -1);
 
         if (Gdx.input.isKeyJustPressed(Input.Keys.F1)) {
-            game.loc.toggle();
+            game.toggleLanguage();
             game.audio.play("ui_switch", 0.7f, 1.15f);
         }
         if (Gdx.input.isKeyJustPressed(Input.Keys.R)) {

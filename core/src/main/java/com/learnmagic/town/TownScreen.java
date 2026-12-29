@@ -33,6 +33,7 @@ import com.learnmagic.interior.InteriorScreen;
 import com.learnmagic.sandbox.Hud;
 import com.learnmagic.sandbox.Player;
 import com.learnmagic.tree.TreeScreen;
+import com.learnmagic.core.MainMenuScreen;
 import com.learnmagic.sandbox.SandboxScreen;
 
 import java.util.Random;
@@ -266,7 +267,7 @@ public final class TownScreen extends ScreenAdapter {
                 game.updateOverlay.update(dt, mouseLogicalX, mouseLogicalY, lmb, clicked, escKey,
                         Gdx.input.isKeyJustPressed(Input.Keys.ENTER) || Gdx.input.isKeyJustPressed(Input.Keys.SPACE),
                         Gdx.input.isKeyJustPressed(Input.Keys.R), viewWidth);
-                if (Gdx.input.isKeyJustPressed(Input.Keys.F1)) game.loc.toggle();
+                if (Gdx.input.isKeyJustPressed(Input.Keys.F1)) game.toggleLanguage();
             } else {
                 if (uKey) {
                     game.audio.play("ui_switch", 0.5f, 1.05f);
@@ -278,10 +279,18 @@ public final class TownScreen extends ScreenAdapter {
                     return;
                 }
                 if (Gdx.input.isKeyJustPressed(Input.Keys.F1)) {
-                    game.loc.toggle();
+                    game.toggleLanguage();
                 }
                 if (Gdx.input.isKeyJustPressed(Input.Keys.Q)) {
                     Gdx.app.exit();
+                    return;
+                }
+                if (Gdx.input.isKeyJustPressed(Input.Keys.M)) {
+                    // back to the main menu: the town square is saved as the last place
+                    game.run.savedAt = "town";
+                    game.run.save();
+                    game.audio.play("ui_switch", 0.5f, 1.0f);
+                    game.switchScreen(new MainMenuScreen(game, options));
                     return;
                 }
                 if (Gdx.input.isKeyJustPressed(Input.Keys.F11)

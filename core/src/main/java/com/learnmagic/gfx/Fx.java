@@ -287,7 +287,11 @@ public final class Fx {
         texts.add(t);
     }
 
+    /** False disables screen shake (the "screen shake" setting in the main menu). */
+    public boolean shakeEnabled = true;
+
     public void addShake(float amount) {
+        if (!shakeEnabled) return;
         trauma = Math.min(1f, trauma + amount);
     }
 

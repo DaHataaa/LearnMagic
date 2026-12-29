@@ -37,6 +37,10 @@ public final class LearnMagicGame extends Game {
     public RunState run;
     /** In-game updater: checks GitHub releases and downloads the new jar. */
     public UpdateManager updates;
+    /** Player preferences (language, volume, shake, fullscreen); saved apart from the run. */
+    public Settings settings;
+    /** Volume that the ambience loop was last started with. */
+    private float appliedVolume = -1f;
     /** "Обновления" modal opened from the pause menu (U). */
     public UpdateOverlay updateOverlay;
 
@@ -46,18 +50,29 @@ public final class LearnMagicGame extends Game {
 
     @Override
     public void create() {
+        // preferences live apart from the run: language, master volume, screen shake, fullscreen
+        settings = Settings.loadOrNew();
         loc = new Loc();
         if (loc.hasLang(options.lang)) loc.setLang(options.lang);
+        else if (settings.hasLanguage()) loc.setLang(settings.languageCode());
         data = GameData.load();
         art = new Art();
         fonts = new Fonts();
         fx = new Fx(art, fonts);
+        fx.shakeEnabled = settings.shake;
         audio = new Audio();
+        audio.setMaster(settings.volume);
+        appliedVolume = settings.volume;
         audio.startAmbience();
         // demo/screenshot autopilot always starts with a clean, unsaved run
         run = RunState.loadOrNew(options.freshRun || (options.demo && !options.keepRun));
         // knowledge: drop unknown ids; a run that already chose its element always knows its bolt
         com.learnmagic.gameplay.Teaching.normalize(run, data);
+        // a normal launch starts at the main menu; dev scenes / --demo / --menu-less flags go straight into the game
+        boolean menuFirst = options.menu || (options.scene == null && !options.demo);
+        if (menuFirst) {
+            setScreen(new MainMenuScreen(this, options));
+        } else {
         // dev: --giveOrbs N adds N orbs of EVERY element (prices mix own element with small off-element extras)
         if (options.giveOrbs > 0) for (int i = 0; i < run.elementOrbs.length; i++) run.elementOrbs[i] += options.giveOrbs;
         if (options.givePower > 0) run.powerOrbs += options.givePower;
@@ -129,6 +144,7 @@ public final class LearnMagicGame extends Game {
             run.savedAt = "clearing";
             setScreen(new SandboxScreen(this, options));
         }
+        } // end of dev / direct scene routing
         updates = new UpdateManager(AppInfo.VERSION);
         updateOverlay = new UpdateOverlay(this);
         // remove jars of older versions downloaded by a previous in-game update (never the running one)
@@ -153,9 +169,62 @@ public final class LearnMagicGame extends Game {
         boolean quiet = options.demo || options.screenshot != null || options.autoClose > 0f || options.fakeUpdate != null;
         if (!quiet) updates.checkAsync(false);
         if (options.openUpdates) updateOverlay.open();
+        // the "fullscreen" preference is applied to a normal launch (the main menu), once the first screen exists
+        if (menuFirst && settings.fullscreen && !options.menu && options.autoClose <= 0f && options.screenshot == null) {
+            try {
+                if (!Gdx.graphics.isFullscreen()) Gdx.graphics.setFullscreenMode(Gdx.graphics.getDisplayMode());
+            } catch (Exception ignored) {
+            }
+        }
         Gdx.app.log("LearnMagic", AppInfo.NAME + " " + AppInfo.VERSION + ": " + data.elements.size() + " elements, "
                 + data.effects.size() + " effects, " + data.spells.size() + " spells, " + data.runes.size() + " runes, "
                 + data.enemies.size() + " enemies");
+    }
+
+    /** Toggles RU/EN and remembers the choice in the settings file. */
+    public void toggleLanguage() {
+        loc.toggle();
+        if (settings != null) {
+            settings.lang = loc.lang();
+            settings.save();
+        }
+    }
+
+    /**
+     * Applies the settings after the settings menu changed them (language, volume, screen
+     * shake) and writes the settings file. The ambience loop is restarted only when the
+     * volume changed, because a looping sound keeps the volume it was started with.
+     */
+    public void applySettings() {
+        if (settings == null) return;
+        settings.normalize();
+        if (settings.hasLanguage() && !settings.languageCode().equals(loc.lang())) loc.setLang(settings.languageCode());
+        if (audio != null) {
+            audio.setMaster(settings.volume);
+            if (Math.abs(appliedVolume - settings.volume) > 1e-4f) {
+                appliedVolume = settings.volume;
+                audio.startAmbience();
+            }
+        }
+        if (fx != null) fx.shakeEnabled = settings.shake;
+        settings.save();
+    }
+
+    /** Opens the screen that matches the run's last scene ("Continue" / "New game" in the main menu). */
+    public void openRunScene() {
+        String saved = run.savedAt == null ? "town" : run.savedAt;
+        if (saved.startsWith("int_") && InteriorMap.isInterior(saved.substring(4))) {
+            switchScreen(new InteriorScreen(this, options, saved.substring(4)));
+        } else if (InteriorMap.isInterior(saved)) {
+            switchScreen(new InteriorScreen(this, options, saved));
+        } else if ("clearing_dark".equals(saved)) {
+            switchScreen(new SandboxScreen(this, options, true));
+        } else if ("clearing".equals(saved)) {
+            switchScreen(new SandboxScreen(this, options));
+        } else {
+            run.savedAt = "town";
+            switchScreen(new TownScreen(this, options));
+        }
     }
 
     /**

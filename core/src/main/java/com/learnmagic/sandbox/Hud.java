@@ -157,7 +157,7 @@ public final class Hud {
         Draw.rect(batch, art.white, 0, 0, W, H, tmp.set(0.025f, 0.02f, 0.04f, 0.66f));
         float pw = 392f;
         // title + divider + one body line per entry + version caption at the bottom
-        int lines = showJournal ? 6 : 5;
+        int lines = showJournal ? 7 : 6;
         float ph = 78f + lines * 29f + 22f;
         float px = Math.round(W * 0.5f - pw * 0.5f);
         float py = Math.round(H * 0.5f - ph * 0.5f);
@@ -179,6 +179,7 @@ public final class Hud {
         String upd = loc.t("pause.updates") + (updateBadge != null ? "  ·  " + updateBadge : "");
         textCentered(batch, fonts.body, upd, W * 0.5f, top - row++ * 29f,
                 updateBadge != null ? tmp.set(1f, 0.86f, 0.56f, 1f) : tmp.set(0.96f, 0.9f, 0.82f, 0.95f), true);
+        textCentered(batch, fonts.body, loc.t("pause.menu"), W * 0.5f, top - row++ * 29f, tmp.set(0.86f, 0.8f, 0.78f, 0.9f), true);
         textCentered(batch, fonts.tiny, "Learn Magic  v" + com.learnmagic.core.AppInfo.VERSION, W * 0.5f, py + 11f,
                 tmp.set(0.56f, 0.53f, 0.58f, 0.9f), false);
         batch.setColor(Color.WHITE);

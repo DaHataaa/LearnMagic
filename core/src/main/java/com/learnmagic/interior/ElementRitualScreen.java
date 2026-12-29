@@ -207,7 +207,7 @@ public final class ElementRitualScreen extends ScreenAdapter {
         updateHover();
 
         if (Gdx.input.isKeyJustPressed(Input.Keys.F1)) {
-            game.loc.toggle();
+            game.toggleLanguage();
             game.audio.play("ui_switch", 0.6f, 1.15f);
         }
         if (Gdx.input.isKeyJustPressed(Input.Keys.F11)

@@ -103,6 +103,9 @@ public final class DesktopLauncher {
                 case "--learnAll":
                     opt.learnAll = true;
                     break;
+                case "--menu":
+                    opt.menu = true;
+                    break;
                 case "--fakeUpdate":
                     if (i + 1 < args.length) opt.fakeUpdate = args[++i].trim();
                     break;
