@@ -89,6 +89,7 @@ public final class LearnMagicGame extends Game {
         updateOverlay = new UpdateOverlay(this);
         // remove jars of older versions downloaded by a previous in-game update (never the running one)
         updates.cleanupOldJars();
+        updates.cleanupStaleParts();
         // automatic update check on normal launches; dev runs (demo / screenshots / autoClose) stay offline
         boolean quiet = options.demo || options.screenshot != null || options.autoClose > 0f;
         if (!quiet) updates.checkAsync(false);

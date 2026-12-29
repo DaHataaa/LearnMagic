@@ -8,6 +8,7 @@ import com.google.gson.JsonParser;
 import java.io.File;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -267,33 +268,48 @@ public final class UpdateManager {
     }
 
     private boolean runDownload(Release rel) {
+        // one silent retry: slow / flaky connections sometimes drop mid-body, the second attempt starts over
+        String lastError = "download failed";
+        for (int attempt = 0; attempt < 2; attempt++) {
+            state = S_DOWNLOADING;
+            downloaded = 0;
+            if (downloadOnce(rel)) return true;
+            lastError = error != null ? error : lastError;
+        }
+        fail("download", lastError);
+        return false;
+    }
+
+    /** One download attempt with connect/read timeouts; returns true when the jar is in place. */
+    private boolean downloadOnce(Release rel) {
         Path part = null;
+        HttpURLConnection conn = null;
         try {
             Path dir = updateDir();
             Files.createDirectories(dir);
             Path target = dir.resolve(rel.assetName);
             part = dir.resolve(rel.assetName + ".part");
-            HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10))
-                    .followRedirects(HttpClient.Redirect.ALWAYS).build();
-            HttpRequest req = HttpRequest.newBuilder(URI.create(rel.assetUrl))
-                    .header("User-Agent", AppInfo.NAME + "/" + currentVersion)
-                    .timeout(Duration.ofSeconds(30)).GET().build();
-            HttpResponse<InputStream> resp = client.send(req, HttpResponse.BodyHandlers.ofInputStream());
-            if (resp.statusCode() != 200) {
-                fail("download", "HTTP " + resp.statusCode());
+            conn = (HttpURLConnection) URI.create(rel.assetUrl).toURL().openConnection();
+            conn.setInstanceFollowRedirects(true);
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(20000);
+            conn.setRequestProperty("User-Agent", AppInfo.NAME + "/" + currentVersion);
+            int code = conn.getResponseCode();
+            if (code != 200) {
+                error = "HTTP " + code;
                 return false;
             }
             byte[] buf = new byte[16384];
             long got = 0;
             boolean first = true;
-            try (InputStream in = resp.body(); OutputStream out = Files.newOutputStream(part)) {
+            try (InputStream in = conn.getInputStream(); OutputStream out = Files.newOutputStream(part)) {
                 int n;
                 while ((n = in.read(buf)) > 0) {
                     if (first) {
                         first = false;
                         // a jar is a zip archive: refuse an HTML error page or anything else
                         if (n < 2 || buf[0] != 'P' || buf[1] != 'K') {
-                            fail("download", "downloaded file is not a jar");
+                            error = "downloaded file is not a jar";
                             return false;
                         }
                     }
@@ -303,11 +319,11 @@ public final class UpdateManager {
                 }
             }
             if (got < 4096) {
-                fail("download", "downloaded file is too small");
+                error = "downloaded file is too small";
                 return false;
             }
             if (rel.assetSize > 0 && got != rel.assetSize) {
-                fail("download", "size mismatch (" + got + " != " + rel.assetSize + ")");
+                error = "size mismatch (" + got + " != " + rel.assetSize + ")";
                 return false;
             }
             Files.move(part, target, StandardCopyOption.REPLACE_EXISTING);
@@ -315,12 +331,16 @@ public final class UpdateManager {
             state = S_DOWNLOADED;
             return true;
         } catch (Exception e) {
-            try {
-                if (part != null) Files.deleteIfExists(part);
-            } catch (Exception ignored) {
-            }
-            fail("download", brief(e));
+            error = brief(e);
             return false;
+        } finally {
+            if (conn != null) conn.disconnect();
+            if (part != null && state != S_DOWNLOADED) {
+                try {
+                    Files.deleteIfExists(part);
+                } catch (Exception ignored) {
+                }
+            }
         }
     }
 
@@ -372,8 +392,10 @@ public final class UpdateManager {
             pb.redirectOutput(ProcessBuilder.Redirect.DISCARD);
             pb.redirectError(ProcessBuilder.Redirect.DISCARD);
             pb.start();
+            System.out.println("[LearnMagic] update: restarting into " + jar.getFileName() + " (" + javaBin + ")");
             return true;
         } catch (Exception e) {
+            System.out.println("[LearnMagic] update: restart failed: " + brief(e));
             fail("download", brief(e));
             return false;
         }
@@ -402,6 +424,23 @@ public final class UpdateManager {
                             Files.deleteIfExists(p);
                         } catch (Exception ignored) {
                         }
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** Deletes leftover *.jar.part files of interrupted downloads from the update directory. */
+    public void cleanupStaleParts() {
+        try {
+            Path dir = updateDir();
+            if (!Files.isDirectory(dir)) return;
+            try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir, AppInfo.ASSET_PREFIX + "*.part")) {
+                for (Path p : stream) {
+                    try {
+                        Files.deleteIfExists(p);
+                    } catch (Exception ignored) {
                     }
                 }
             }
