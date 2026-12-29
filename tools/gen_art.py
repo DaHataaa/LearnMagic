@@ -448,6 +448,21 @@ ORB_SPARKS["dark"] = [
 ]
 ORB_ORDER = ["fire", "water", "earth", "air", "power", "dark"]
 
+# Projectile palettes: the projectile pixel maps only use R (shade/outline), F (body),
+# f (lit body) and W (hot core). The elemental orbs already have all four; the corrupted
+# dark magic gets its own mapping (black rim, violet body, smouldering magenta core).
+ORB_PROJ_PALETTES = {
+    "water": ORB_PALETTES["water"],
+    "earth": ORB_PALETTES["earth"],
+    "air": ORB_PALETTES["air"],
+    "dark": {
+        "R": hx("#150a20"),
+        "F": hx("#3a1a4e"),
+        "f": hx("#8a34b8"),
+        "W": hx("#f0c0ff"),
+    },
+}
+
 
 def orb_frame(kind: str, i: int):
     pal = ORB_PALETTES[kind]
@@ -478,7 +493,10 @@ def build_orbs():
 # PROJECTILES
 # --------------------------------------------------------------------------
 def build_projectiles():
-    bolt = from_rows([
+    """Projectile sprites. Fire uses the fire orb palette; the other elements (and the
+    corrupted dark magic) are the same silhouettes recoloured with their own palettes,
+    so a water bolt reads as water, a stone lance as earth and a dark orb as corruption."""
+    bolt_rows = [
         "........",
         ".R......",
         ".Rf..f..",
@@ -487,9 +505,7 @@ def build_projectiles():
         ".RFFfFf.",
         "..R.R...",
         "........",
-    ], ORB_PAL)
-    save(bolt, "bolt.png")
-
+    ]
     fire_rows = [
         "............",
         "....R..R....",
@@ -504,8 +520,6 @@ def build_projectiles():
         ".....RR.....",
         "............",
     ]
-    save(from_rows(fire_rows, ORB_PAL), "fireball.png")
-
     lance_rows = [
         "....................",
         "..RR................",
@@ -520,8 +534,6 @@ def build_projectiles():
     ]
     # pad every row to width 20
     lance_rows = [r + "." * (20 - len(r)) for r in lance_rows]
-    save(from_rows(lance_rows, ORB_PAL), "lance.png")
-
     ember = from_rows([
         "......",
         "..Rf..",
@@ -530,7 +542,16 @@ def build_projectiles():
         "..RR..",
         "......",
     ], ORB_PAL)
+    save(from_rows(bolt_rows, ORB_PAL), "bolt.png")
+    save(from_rows(fire_rows, ORB_PAL), "fireball.png")
+    save(from_rows(lance_rows, ORB_PAL), "lance.png")
     save(ember, "ember.png")
+    # recoloured variants: water / earth / air / dark
+    for el in ("water", "earth", "air", "dark"):
+        pal = ORB_PROJ_PALETTES[el]
+        save(from_rows(bolt_rows, pal), "bolt_%s.png" % el)
+        save(from_rows(fire_rows, pal), "fireball_%s.png" % el)
+        save(from_rows(lance_rows, pal), "lance_%s.png" % el)
 
 
 # --------------------------------------------------------------------------

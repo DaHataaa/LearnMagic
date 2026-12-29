@@ -13,8 +13,17 @@ class GameDataTest {
         GameData data = GameData.loadFromClasspath();
         assertEquals(4, data.elements.size());
         assertEquals(4, data.effects.size());
-        assertEquals(2, data.spells.size());
-        assertEquals(2, data.runes.size());
+        // 4 elemental kits (bolt + bloom each) + the dark spark; 4 rune pairs (lance + ring) + the dark rift
+        assertEquals(9, data.spells.size());
+        assertEquals(9, data.runes.size());
+        for (ElementDef el : data.elements) {
+            int spellsOfElement = 0;
+            for (SpellDef s : data.spells) if (el.id.equals(s.element)) spellsOfElement++;
+            assertEquals(2, spellsOfElement, el.id + " has a bolt and a bloom");
+        }
+        assertEquals("dark_spark", data.spell("dark_spark").id);
+        assertEquals("dark", data.spell("dark_spark").element);
+        assertEquals("dark", data.rune("rune_dark_rift").element);
         assertEquals(2, data.enemies.size());
 
         assertEquals("burn", data.element("fire").statusEffect);

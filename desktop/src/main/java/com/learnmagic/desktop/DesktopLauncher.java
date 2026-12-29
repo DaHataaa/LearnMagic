@@ -97,6 +97,12 @@ public final class DesktopLauncher {
                 case "--darkZone":
                     opt.darkZone = true;
                     break;
+                case "--element":
+                    if (i + 1 < args.length) opt.element = args[++i].trim().toLowerCase(Locale.ROOT);
+                    break;
+                case "--learnAll":
+                    opt.learnAll = true;
+                    break;
                 case "--fakeUpdate":
                     if (i + 1 < args.length) opt.fakeUpdate = args[++i].trim();
                     break;

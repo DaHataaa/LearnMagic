@@ -452,7 +452,7 @@ public final class SandboxWorld {
 
     private void applyRuneEffect(RuneDrawing rd, float power) {
         RuneDef r = rd.rune;
-        ElementDef el = data.element(r.element);
+        ElementDef el = data.visual(r.element);
         Color color = Colors.hex(el.color);
         RuneMods rm = mods.runes;
         float radius = r.radius * mods.radiusMul();
@@ -611,7 +611,7 @@ public final class SandboxWorld {
             } else {
                 p.chargeElapsed += dt;
                 p.chargeFxAccum += dt;
-                ElementDef el = data.element(spell.element);
+                ElementDef el = data.visual(spell.element);
                 Color c = Colors.hex(el.color);
                 float hx = p.pos.x + MathUtils.cos(p.facing) * 8f;
                 float hy = p.pos.y + 8f + MathUtils.sin(p.facing) * 8f;
@@ -664,7 +664,7 @@ public final class SandboxWorld {
         }
         p.mana -= cost;
         p.castFlash = 0.12f;
-        ElementDef el = data.element(spell.element);
+        ElementDef el = data.visual(spell.element);
         Color color = Colors.hex(el.color);
         float originX = p.pos.x;
         float originY = p.pos.y + 7f;
@@ -1090,7 +1090,8 @@ public final class SandboxWorld {
 
     public void explode(float x, float y, float radius, float damage, String effectId, float effectDuration,
                         float effectChance, float knockback, boolean fromPlayer, float cr, float cg, float cb) {
-        fx.fireExplosion(x, y, radius);
+        // element-tinted explosion: the flash, sparks, embers and rings follow the spell colour
+        fx.explosion(x, y, radius, cr, cg, cb);
         audio.play("explosion", 0.85f, 0.92f + rng.nextFloat() * 0.16f);
         if (fromPlayer) {
             for (int i = 0; i < enemies.size; i++) {
@@ -1134,7 +1135,7 @@ public final class SandboxWorld {
         e.hpShowTimer = 2.6f;
         tmpColor.set(numberColor.r, numberColor.g, numberColor.b, 1f);
         fx.damageNumber(e.x, e.y + 10f, fmt(dmg), tmpColor, big);
-        fx.impact(e.x, e.y + 2f, Colors.ORANGE);
+        fx.impact(e.x, e.y + 2f, tmpColor);
         if (playSound) audio.play("hit_enemy", 0.6f, 0.92f + rng.nextFloat() * 0.18f);
         if (knockback > 0f) {
             float dx = e.x - srcX;
@@ -1224,10 +1225,14 @@ public final class SandboxWorld {
         EnemyDef def = e.def;
         int count = def.orbsMin + (def.orbsMax > def.orbsMin ? rng.nextInt(def.orbsMax - def.orbsMin + 1) : 0);
         String kind = def.orbType == null || def.orbType.isEmpty() ? "fire" : def.orbType;
+        String own = run.elementId;
         for (int i = 0; i < count; i++) {
             float a = rng.nextFloat() * MathUtils.PI2;
             float sp = 28f + rng.nextFloat() * 46f;
-            spawnOrb(e.x, e.y, kind, MathUtils.cos(a) * sp, MathUtils.sin(a) * sp);
+            // half of the elemental drops are orbs of the hero's OWN element, so any chosen
+            // element can be farmed for its tree prices (the rest keep the enemy's flavour)
+            String dropKind = rng.nextFloat() < 0.5f && own != null ? own : kind;
+            spawnOrb(e.x, e.y, dropKind, MathUtils.cos(a) * sp, MathUtils.sin(a) * sp);
         }
         if (rng.nextFloat() < def.powerOrbChance) {
             float a = rng.nextFloat() * MathUtils.PI2;

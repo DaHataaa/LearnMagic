@@ -1820,6 +1820,39 @@ def build_npcs():
     ]
     save(from_rows(rows, tr), "npc_trainer.png")
 
+    # the dark mentor: a tall hooded figure in a black-violet robe by the stairs to the dark
+    # upper floor; the face is only shadow and two pale glowing eyes, violet trim on the robe
+    dk = {
+        "O": hx("#120c18"), "H": hx("#3a1a4e"), "L": hx("#5a2a78"), "S": hx("#160e20"),
+        "s": hx("#241430"), "E": hx("#f0d0ff"), "R": hx("#2a1238"), "r": hx("#1c0c28"),
+        "T": hx("#a03cd0"), "B": hx("#120a1a"), "b": hx("#0c0612"),
+    }
+    rows = [
+        "................",
+        "....OOOOOOOO....",
+        "...OHHLLLLHHO...",
+        "...OHLLLLLLHO...",
+        "...OLSSSSSSLO...",
+        "...OLSESSESLO...",
+        "...OLSsSSsSLO...",
+        "...ORRSSSSRRO...",
+        "..ORRRTTTTRRRO..",
+        "..ORrRTLLTRrRO..",
+        "..ORrRTTTTRrRO..",
+        "..ORrRRttRRrRO..",
+        "..ORrrRRRRrrRO..",
+        "..ORrrRRRRrrRO..",
+        "...OrrRRRRrrO...",
+        "...ORrRRRRrRO...",
+        "...ORrrRRrrRO...",
+        "...OrrR..RrrO...",
+        "....OBB..BBO....",
+        "....OBB..BBO....",
+        "....Obb..bbO....",
+        "................",
+    ]
+    save(from_rows(rows, dk), "npc_dark.png")
+
 
 # ===========================================================================
 # PREVIEW

@@ -306,6 +306,15 @@ public final class Hud {
         batch.setColor(Color.WHITE);
     }
 
+    /** Sprite shown for a spell in a slot: its quick projectile, or the element's ball for blasts. */
+    private TextureRegion spellSprite(SpellDef spell) {
+        if (spell.quick != null && spell.quick.sprite != null && !spell.quick.sprite.isEmpty()) {
+            return art.projectile(spell.quick.sprite);
+        }
+        String el = spell.element == null ? "fire" : spell.element;
+        return art.projectile("fire".equals(el) ? "fireball" : "fireball_" + el);
+    }
+
     // =========================================================================
     // Bottom-centre: compact slots only (no hint text)
     // =========================================================================
@@ -348,8 +357,10 @@ public final class Hud {
             } else {
                 Draw.frame(batch, art.white, sx, spellY, spellSize, spellSize, 1f, tmp.set(0.42f, 0.36f, 0.46f, 0.88f));
             }
-            TextureRegion icon = "fire_spark".equals(spell.id) ? art.bolt : art.fireball;
-            float iconScale = "fire_spark".equals(spell.id) ? 3f : 2f;
+            // the slot shows the spell's own quick-cast sprite (element-recoloured); blast
+            // spells have no projectile, so they show the orb ball of their element
+            TextureRegion icon = spellSprite(spell);
+            float iconScale = Math.min(3f, 24f / Math.max(1, Math.max(icon.getRegionWidth(), icon.getRegionHeight())));
             float iw = icon.getRegionWidth() * iconScale;
             float ih = icon.getRegionHeight() * iconScale;
             batch.setColor(1f, 1f, 1f, affordable ? 1f : 0.45f);

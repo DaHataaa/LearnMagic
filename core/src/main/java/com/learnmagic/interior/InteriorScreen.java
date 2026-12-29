@@ -21,6 +21,7 @@ import com.badlogic.gdx.utils.ScreenUtils;
 import com.learnmagic.core.LaunchOptions;
 import com.learnmagic.core.LearnMagicGame;
 import com.learnmagic.core.RunState;
+import com.learnmagic.data.ElementDef;
 import com.learnmagic.data.SpellDef;
 import com.learnmagic.data.SpellStage;
 import com.learnmagic.gameplay.Loadout;
@@ -33,6 +34,7 @@ import com.learnmagic.gfx.Fx;
 import com.learnmagic.gfx.PixelViewport;
 import com.learnmagic.sandbox.Hud;
 import com.learnmagic.sandbox.Player;
+import com.learnmagic.sandbox.SandboxScreen;
 import com.learnmagic.town.BookOverlay;
 import com.learnmagic.town.DialogueBox;
 import com.learnmagic.town.JournalOverlay;
@@ -114,6 +116,8 @@ public final class InteriorScreen extends ScreenAdapter {
         boolean charged;
         TextureRegion region;
         float scale;
+        /** Element colour of the spell that fired the bolt (trail, impact, blast). */
+        float r = 1f, g = 0.62f, b = 0.24f;
     }
     private boolean training;
     private int trainSpell;
@@ -130,6 +134,7 @@ public final class InteriorScreen extends ScreenAdapter {
     // Weapon Tree "Сдвоенный взрыв": a delayed second blast on the dummy
     private boolean trainSecond;
     private float trainSecondTimer, trainSecondX, trainSecondY, trainSecondHit, trainSecondRadius;
+    private float trainSecondR = 1f, trainSecondG = 0.62f, trainSecondB = 0.24f;
     private int trainVolleySide = 1;
 
     private boolean devDialogOpened;
@@ -498,10 +503,11 @@ public final class InteriorScreen extends ScreenAdapter {
     private boolean updateDialog(float dt) {
         dialogue.update(dt, player.pos.x, player.pos.y);
         String[] n = dialogue.pollNotice();
+        String literal = dialogue.pollNoticeText();
         if (n != null) {
             noticeSpeakerKey = n[0];
             noticeTextKey = n[1];
-            noticeTextOverride = null;
+            noticeTextOverride = literal;
             noticeTimer = 5.0f;
         }
         String scr = dialogue.pollScreen();
@@ -515,6 +521,14 @@ public final class InteriorScreen extends ScreenAdapter {
             }
             if ("training".equals(scr)) {
                 startTraining();
+            }
+            if ("dark_lands".equals(scr)) {
+                // the dark mentor opens the way to the dark clearing: dark orbs drop only there
+                game.run.savedAt = "clearing_dark";
+                game.run.save();
+                game.audio.play("ui_switch", 0.8f, 0.8f);
+                game.switchScreen(new SandboxScreen(game, options, true));
+                return true;
             }
         }
         return false;
@@ -579,7 +593,14 @@ public final class InteriorScreen extends ScreenAdapter {
         return dx * dx + dy * dy <= 1f;
     }
 
-    /** Opens the Core Tree screen; Back returns to this room where the hero stood. */
+    /** Opens the Ritual of the Element screen (the rune circle before an element is chosen). */
+    private void openRitual() {
+        game.run.save();
+        game.audio.play("ui_switch", 0.6f, 1.05f);
+        game.switchScreen(new ElementRitualScreen(game, options, map.id, player.pos.x, player.pos.y));
+    }
+
+    /** Opens the Core Tree screen; Back returns to the town at the spot where the hero stood. */
     private void openTree() {
         game.run.save();
         game.audio.play("ui_switch", 0.6f, 1.1f);
@@ -646,7 +667,9 @@ public final class InteriorScreen extends ScreenAdapter {
 
         if (hoverRing) {
             if (nearRing()) {
-                openTree();
+                // before the ritual of the element the rune circle awakens the hero's element
+                if (!game.run.elementChosen) openRitual();
+                else openTree();
                 return true;
             }
             game.audio.play("ui_switch", 0.3f, 0.55f); // too far away: muted click
@@ -1184,7 +1207,7 @@ public final class InteriorScreen extends ScreenAdapter {
             inRange = nearProp(hoverProp);
         } else if (hoverRing) {
             nameKey = "prop.runering.name";
-            actionKey = "act.tree";
+            actionKey = game.run.elementChosen ? "act.tree" : "act.ritual";
             inRange = nearRing();
         } else if (hoverExit) {
             nameKey = "int.exit";
@@ -1492,9 +1515,9 @@ public final class InteriorScreen extends ScreenAdapter {
             trainSecondTimer -= dt;
             if (trainSecondTimer <= 0f) {
                 trainSecond = false;
-                fx.fireExplosion(trainSecondX, trainSecondY, trainSecondRadius * 1.7f);
+                fx.explosion(trainSecondX, trainSecondY, trainSecondRadius * 1.7f, trainSecondR, trainSecondG, trainSecondB);
                 game.audio.play("explosion", 0.5f, 0.86f);
-                if (trainSecondHit > 0f) applyDummyHit(trainSecondHit, true);
+                if (trainSecondHit > 0f) applyDummyHit(trainSecondHit, true, trainSecondR, trainSecondG, trainSecondB);
             }
         }
         return false;
@@ -1518,6 +1541,8 @@ public final class InteriorScreen extends ScreenAdapter {
             return;
         }
         trainMana -= cost;
+        ElementDef el = game.data.visual(sp.element);
+        Color col = Colors.hex(el.color);
         float power = charged ? 0.45f + 0.55f * frac : 1f;
         float hx = player.pos.x, hy = player.pos.y + 8f;
         float dx = aimX - hx, dy = aimY - hy;
@@ -1544,6 +1569,9 @@ public final class InteriorScreen extends ScreenAdapter {
             b.dmg = st.damage * power * dmgMul;
             b.expDmg = st.explosionRadius > 0f ? st.explosionDamage * power * dmgMul : 0f;
             b.charged = charged;
+            b.r = col.r;
+            b.g = col.g;
+            b.b = col.b;
             b.region = game.art.projectile(st.sprite);
             b.scale = st.spriteScale * (charged ? 1.15f : 1f);
             bolts.add(b);
@@ -1560,11 +1588,14 @@ public final class InteriorScreen extends ScreenAdapter {
                 b2.dmg = b.dmg * 0.65f;
                 b2.expDmg = b.expDmg * 0.65f;
                 b2.charged = false;
+                b2.r = col.r;
+                b2.g = col.g;
+                b2.b = col.b;
                 b2.region = b.region;
                 b2.scale = st.spriteScale * 0.88f;
                 bolts.add(b2);
             }
-            fx.muzzle(b.x, b.y, ang, Colors.hex("#ff9a3d"));
+            fx.muzzle(b.x, b.y, ang, col);
             game.audio.play(charged ? "cast_charged" : "cast_quick", 0.5f, 1.0f);
             trainCooldown = 0.2f;
         } else {
@@ -1580,13 +1611,13 @@ public final class InteriorScreen extends ScreenAdapter {
             }
             float radius = st.radius * (0.8f + 0.2f * power) * trainMods.radiusMul() * trainMods.weapon.blastRadiusMul();
             float dmg = st.damage * power * dmgMul;
-            fx.fireExplosion(tx, ty, radius * 1.7f);
+            fx.explosion(tx, ty, radius * 1.7f, col.r, col.g, col.b);
             game.audio.play(charged ? "explosion" : "cast_quick", 0.5f, charged ? 0.9f : 1.12f);
             float dist = dist(tx, ty, DUMMY_X, DUMMY_Y);
             if (dist <= radius + 12f) {
                 float fall = dist <= radius * 0.55f ? 1f
                         : Math.max(0.45f, 1f - 0.55f * (dist - radius * 0.55f) / (radius * 0.45f + 12f));
-                applyDummyHit(dmg * fall, charged);
+                applyDummyHit(dmg * fall, charged, col.r, col.g, col.b);
             }
             if (charged && trainMods.weapon.secondBlast) {
                 trainSecond = true;
@@ -1594,6 +1625,9 @@ public final class InteriorScreen extends ScreenAdapter {
                 trainSecondX = tx;
                 trainSecondY = ty;
                 trainSecondRadius = radius;
+                trainSecondR = col.r;
+                trainSecondG = col.g;
+                trainSecondB = col.b;
                 trainSecondHit = 0f;
                 if (dist <= radius + 12f) {
                     float fall2 = dist <= radius * 0.55f ? 1f
@@ -1616,15 +1650,16 @@ public final class InteriorScreen extends ScreenAdapter {
             b.x += b.vx * dt;
             b.y += b.vy * dt;
             b.life -= dt;
-            fx.fireTrail(b.x, b.y, Colors.hex("#ff9a3d"));
+            tmp.set(b.r, b.g, b.b, 1f);
+            fx.fireTrail(b.x, b.y, tmp);
             float hd = dist(b.x, b.y, DUMMY_X, DUMMY_Y);
             if (hd <= DUMMY_HIT_R) {
-                fx.impact(b.x, b.y, Colors.hex("#ff9a3d"));
+                fx.impact(b.x, b.y, tmp);
                 if (b.expDmg > 0f) {
-                    fx.fireExplosion(b.x, b.y, 26f);
-                    applyDummyHit(b.dmg + b.expDmg, b.charged);
+                    fx.explosion(b.x, b.y, 26f, b.r, b.g, b.b);
+                    applyDummyHit(b.dmg + b.expDmg, b.charged, b.r, b.g, b.b);
                 } else {
-                    applyDummyHit(b.dmg, b.charged);
+                    applyDummyHit(b.dmg, b.charged, b.r, b.g, b.b);
                 }
                 bolts.remove(i);
                 continue;
@@ -1635,15 +1670,16 @@ public final class InteriorScreen extends ScreenAdapter {
         }
     }
 
-    private void applyDummyHit(float dmg, boolean big) {
+    private void applyDummyHit(float dmg, boolean big, float r, float g, float b) {
         float v = dmg * (0.92f + rng.nextFloat() * 0.16f);
         trainTotal += v;
         trainLast = v;
         trainFlash = 0.2f;
         trainHits.add(new float[]{wallTime, v});
         if (trainHits.size() > 48) trainHits.remove(0);
-        fx.damageNumber(DUMMY_X + rand(-4f, 4f), DUMMY_Y + 26f, String.valueOf(Math.round(v)), Colors.hex("#ff9a3d"), big);
-        fx.impact(DUMMY_X + rand(-4f, 4f), DUMMY_Y + rand(-6f, 6f), Colors.hex("#ff9a3d"));
+        tmp.set(r, g, b, 1f);
+        fx.damageNumber(DUMMY_X + rand(-4f, 4f), DUMMY_Y + 26f, String.valueOf(Math.round(v)), tmp, big);
+        fx.impact(DUMMY_X + rand(-4f, 4f), DUMMY_Y + rand(-6f, 6f), tmp);
         game.audio.play("hit_enemy", 0.4f, 0.95f + rng.nextFloat() * 0.15f);
     }
 

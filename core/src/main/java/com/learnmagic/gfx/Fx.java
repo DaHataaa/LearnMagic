@@ -73,40 +73,53 @@ public final class Fx {
     // Emitters
     // =========================================================================
 
+    /** Classic fire-coloured explosion (fire spells and anything without its own element tint). */
     public void fireExplosion(float x, float y, float radius) {
+        explosion(x, y, radius, 1f, 0.62f, 0.24f);
+    }
+
+    /**
+     * Element-tinted explosion: (tr, tg, tb) is the element colour (fire orange, water blue,
+     * earth amber, air pale mint, dark violet). Flash, sparks, embers, rings and the screen
+     * flash all follow the tint, so a water blast never looks like a fire blast.
+     */
+    public void explosion(float x, float y, float radius, float tr, float tg, float tb) {
         float r = Math.max(8f, radius);
-        // soft flash core
-        glow(x, y, r * 1.2f, r * 2.7f, 0.22f, 1f, 0.88f, 0.58f, 0.9f, 1f, 0.5f, 0.2f, 0f, true);
+        // soft flash core: hot centre mixed towards white, tinted halo
+        glow(x, y, r * 1.2f, r * 2.7f, 0.22f, mix(tr, 0.35f), mix(tg, 0.35f), mix(tb, 0.35f), 0.9f,
+                tr, tg, tb, 0f, true);
         int sparks = Math.min(52, 16 + (int) (r * 0.75f));
         for (int i = 0; i < sparks; i++) {
             float a = rnd() * MathUtils.PI2;
             float sp = rand(26f, 80f + r * 2.9f);
             float px = x + MathUtils.cos(a) * rand(0f, r * 0.3f);
             float py = y + MathUtils.sin(a) * rand(0f, r * 0.3f);
-            float[] c = fireColor();
+            float[] c = tintColor(tr, tg, tb);
             pixel(px, py, MathUtils.cos(a) * sp, MathUtils.sin(a) * sp, rand(0.24f, 0.58f),
-                    rnd() < 0.45f ? 3f : 2f, 1f, 3.2f, 0f, c[0], c[1], c[2], 1f, 1f, 0.45f, 0.12f, 0f, true);
+                    rnd() < 0.45f ? 3f : 2f, 1f, 3.2f, 0f, c[0], c[1], c[2], 1f,
+                    mix(tr, 0.4f), mix(tg, 0.7f), mix(tb, 0.55f), 0f, true);
         }
-        // floating embers
+        // floating embers / motes in the element colour, cooling to a darker shade
         int motes = 6 + (int) (r * 0.12f);
         for (int i = 0; i < motes; i++) {
             pixel(x + rand(-r * 0.5f, r * 0.5f), y + rand(-r * 0.35f, r * 0.45f),
                     rand(-10f, 10f), rand(14f, 38f), rand(0.5f, 0.95f), 2f, 1f, 1.1f, -6f,
-                    1f, 0.86f, 0.45f, 0.95f, 0.95f, 0.4f, 0.15f, 0f, true);
+                    mix(tr, 0.25f), mix(tg, 0.25f), mix(tb, 0.25f), 0.95f,
+                    mix(tr, 0f) * 0.5f, mix(tg, 0f) * 0.5f, mix(tb, 0f) * 0.5f, 0f, true);
         }
         // smoke puffs (soft glow sprites, normal blending)
         int puffs = 4 + (int) (r * 0.09f);
         for (int i = 0; i < puffs; i++) {
             Particle smoke = glow(x + rand(-r * 0.35f, r * 0.35f), y + rand(-r * 0.2f, r * 0.25f),
                     rand(8f, 12f), rand(20f, 30f), rand(0.55f, 0.95f),
-                    0.24f, 0.18f, 0.22f, 0.34f, 0.14f, 0.12f, 0.17f, 0f, false);
+                    0.24f, 0.18f, 0.22f, 0.34f, 0.14f + 0.14f * tr, 0.12f + 0.14f * tg, 0.17f + 0.16f * tb, 0f, false);
             if (smoke != null) smoke.vy = rand(9f, 22f);
         }
-        ring(x, y, r * 0.25f, r * 1.32f, 0.28f, 2.2f, 1f, 0.85f, 0.5f, 0.95f, true);
-        ring(x, y, r * 0.10f, r * 0.9f, 0.36f, 1.2f, 1f, 0.94f, 0.74f, 0.5f, true);
+        ring(x, y, r * 0.25f, r * 1.32f, 0.28f, 2.2f, mix(tr, 0.3f), mix(tg, 0.3f), mix(tb, 0.3f), 0.95f, true);
+        ring(x, y, r * 0.10f, r * 0.9f, 0.36f, 1.2f, mix(tr, 0.6f), mix(tg, 0.6f), mix(tb, 0.6f), 0.5f, true);
         scorch(x, y, r * 0.82f, 4.8f);
         addShake(Math.min(0.8f, 0.14f + r * 0.011f));
-        if (r >= 34f) flash(1f, 0.78f, 0.46f, 0.08f, 0.14f);
+        if (r >= 34f) flash(mix(tr, 0.45f), mix(tg, 0.45f), mix(tb, 0.45f), 0.08f, 0.14f);
     }
 
     /** Small hit reaction: sparks + soft flash. */
@@ -534,5 +547,22 @@ public final class Fx {
         if (k == 0) return new float[]{1f, 0.86f, 0.48f};
         if (k == 1) return new float[]{1f, 0.62f, 0.25f};
         return new float[]{0.94f, 0.36f, 0.2f};
+    }
+
+
+    /** t mixed towards white: 0 = pure tint, 1 = white. */
+    private static float mix(float t, float white) {
+        return t + (1f - t) * white;
+    }
+
+    private final float[] tint = new float[3];
+
+    /** Random spark colour around an element tint: hot (mixed to white) or deep shade. */
+    private float[] tintColor(float tr, float tg, float tb) {
+        float k = 0.2f + rnd() * 0.75f;
+        tint[0] = mix(tr, k * 0.75f);
+        tint[1] = mix(tg, k * 0.75f);
+        tint[2] = mix(tb, k * 0.75f);
+        return tint;
     }
 }

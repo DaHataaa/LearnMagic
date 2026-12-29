@@ -21,6 +21,8 @@ import java.util.ArrayList;
 public final class DialogueBox {
     public static final class Option {
         public final String titleKey;
+        /** Optional already-localized title (overrides titleKey), e.g. "Урок: Огненный всполох". */
+        public String title;
         public final String[] lineKeys;
         /** Optional already-localized lines that override lineKeys. */
         public final String[] literalLines;
@@ -160,6 +162,7 @@ public final class DialogueBox {
             if (r != null) {
                 if (r.notice != null) pendingNotice = r.notice;
                 if (r.openScreen != null) pendingScreen = r.openScreen;
+                if (r.noticeText != null) pendingNoticeText = r.noticeText;
             }
         }
         String[] lines;
@@ -185,6 +188,15 @@ public final class DialogueBox {
         String[] n = pendingNotice;
         pendingNotice = null;
         return n;
+    }
+
+    private String pendingNoticeText;
+
+    /** Already-localized body of the last notice (consumed once), or null to use the text key. */
+    public String pollNoticeText() {
+        String s = pendingNoticeText;
+        pendingNoticeText = null;
+        return s;
     }
 
     /** Screen requested by the last chosen action ("shop", "training", ...) or null (consumed once). */
@@ -316,7 +328,9 @@ public final class DialogueBox {
             Color tc = leave
                     ? (hov ? tmp.set(0.96f, 0.9f, 0.82f, 0.95f) : tmp.set(0.7f, 0.66f, 0.66f, 0.85f))
                     : (hov ? tmp.set(1f, 0.94f, 0.78f, 1f) : tmp.set(0.93f, 0.89f, 0.83f, 0.96f));
-            text(batch, game.fonts.body, game.loc.t(leave ? "dlg.leave" : options.get(i).titleKey), rx + 30f, ry + rh - 4f,
+            DialogueBox.Option opt = leave ? null : options.get(i);
+        String rowTitle = leave ? game.loc.t("dlg.leave") : (opt.title != null ? opt.title : game.loc.t(opt.titleKey));
+        text(batch, game.fonts.body, rowTitle, rx + 30f, ry + rh - 4f,
                     tc, true);
         }
     }

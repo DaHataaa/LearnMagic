@@ -32,6 +32,8 @@ public final class Art implements Disposable {
     public final TextureRegion[] airOrbFrames = new TextureRegion[4];
     public final TextureRegion[] powerOrbFrames = new TextureRegion[4];
     public final TextureRegion[] darkOrbFrames = new TextureRegion[4];
+    /** Every projectile sprite by name (base + element-recoloured variants). */
+    private final ObjectMap<String, TextureRegion> projectiles = new ObjectMap<>();
 
     public final TextureRegion bolt;
     public final TextureRegion fireball;
@@ -93,7 +95,7 @@ public final class Art implements Disposable {
             "train_mat",
             "plant", "stool", "crate_small", "barrel", "sack", "chest", "broom", "coat_rack",
             "painting_a", "painting_b", "painting_c", "clock",
-            "npc_librarian", "npc_trainer"
+            "npc_librarian", "npc_trainer", "npc_dark"
     };
     private static final String[] INTERIOR_THEMES = {"shop", "forge", "library", "school", "training"};
 
@@ -141,6 +143,16 @@ public final class Art implements Disposable {
         fireball = single("fireball.png");
         lance = single("lance.png");
         ember = single("ember.png");
+        projectiles.put("bolt", bolt);
+        projectiles.put("fireball", fireball);
+        projectiles.put("lance", lance);
+        projectiles.put("ember", ember);
+        // element-recoloured projectiles (see tools/gen_art.py build_projectiles)
+        for (String el : new String[]{"water", "earth", "air", "dark"}) {
+            projectiles.put("bolt_" + el, single("bolt_" + el + ".png"));
+            projectiles.put("fireball_" + el, single("fireball_" + el + ".png"));
+            projectiles.put("lance_" + el, single("lance_" + el + ".png"));
+        }
 
         TextureRegion[][] tileSplit = TextureRegion.split(sheet("tiles.png"), 16, 16);
         for (int i = 0; i < 8; i++) tiles[i] = tileSplit[0][i];
@@ -207,20 +219,11 @@ public final class Art implements Disposable {
         return tex;
     }
 
+    /** Projectile sprite by name ("bolt", "fireball_water", "lance_dark", ...); white if unknown. */
     public TextureRegion projectile(String sprite) {
         if (sprite == null) return white;
-        switch (sprite) {
-            case "bolt":
-                return bolt;
-            case "fireball":
-                return fireball;
-            case "lance":
-                return lance;
-            case "ember":
-                return ember;
-            default:
-                return white;
-        }
+        TextureRegion r = projectiles.get(sprite);
+        return r != null ? r : white;
     }
 
     /** Interior sprite by name; falls back to the white pixel if missing. */

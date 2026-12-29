@@ -4,6 +4,7 @@ import com.learnmagic.core.LearnMagicGame;
 import com.learnmagic.core.RunState;
 import com.learnmagic.gameplay.Quests;
 import com.learnmagic.gameplay.SigilData;
+import com.learnmagic.gameplay.Teaching;
 import com.learnmagic.i18n.Loc;
 
 import java.util.ArrayList;
@@ -15,7 +16,11 @@ import java.util.ArrayList;
  * assets/i18n; this class only wires topics, conditions and actions, so plots
  * can be rewritten in one place.
  *
- * NPC ids: director, merchant, smith, villager, librarian, trainer.
+ * NPC ids: director, merchant, smith, villager, librarian, trainer, dark.
+ *
+ * <p>Knowledge comes only from teachers: director Silas teaches the kit of the hero's own
+ * element (bloom spell, lance rune, ring rune — one lesson after another), the hooded dark
+ * mentor by the stairs teaches dark magic for dark orbs and opens the way to the dark lands.
  */
 public final class TownDialogues {
     private TownDialogues() {
@@ -28,6 +33,7 @@ public final class TownDialogues {
     public static String greetingKey(LearnMagicGame game, String npcId) {
         RunState run = game.run;
         if ("director".equals(npcId)) {
+            if (!run.elementChosen) return "dlg.director.greet.ritual";
             Quests.Def q = Quests.def(Quests.FIRST_STEPS);
             if (Quests.isDone(run, Quests.FIRST_STEPS)) return "dlg.director.greet.done";
             if (Quests.isActive(run, Quests.FIRST_STEPS)) {
@@ -66,6 +72,11 @@ public final class TownDialogues {
                 list.add(opt(loc, "dlg.director.school.t", "dlg.director.school", null));
                 list.add(opt(loc, "dlg.director.sigils.t", "dlg.director.sigils", null));
                 list.add(opt(loc, "dlg.director.tree.t", "dlg.director.tree", null));
+                // lessons: the bolt comes from the ritual of the element, the rest is taught here
+                if (run.elementChosen) {
+                    String lesson = nextElementalLesson(game);
+                    if (lesson != null) list.add(lessonOption(loc, game, lesson, false));
+                }
                 break;
             }
             case "merchant": {
@@ -112,10 +123,58 @@ public final class TownDialogues {
                 list.add(opt(loc, "dlg.trainer.sigils.t", "dlg.trainer.sigils", null));
                 break;
             }
+            case "dark": {
+                // the dark mentor by the stairs: dark lands, dark magic lessons for dark orbs
+                list.add(opt(loc, "dlg.dark.about.t", "dlg.dark.about", null));
+                list.add(opt(loc, "dlg.dark.lands.t", "dlg.dark.lands", null));
+                if (run.elementChosen) {
+                    list.add(new DialogueBox.Option("dlg.dark.travel.t", new String[0], "travel_dark"));
+                    String lesson = nextDarkLesson(game);
+                    if (lesson != null) list.add(lessonOption(loc, game, lesson, true));
+                } else {
+                    list.add(opt(loc, "dlg.dark.wait.t", "dlg.dark.wait", null));
+                }
+                break;
+            }
             default:
                 break;
         }
         return list;
+    }
+
+    /** Next unlearned lesson of the director for the hero's own element: bloom -> lance -> ring. */
+    private static String nextElementalLesson(LearnMagicGame game) {
+        RunState run = game.run;
+        String[] kit = {Teaching.bloomSpell(game.data, run.elementId), Teaching.lanceRune(game.data, run.elementId),
+                Teaching.ringRune(game.data, run.elementId)};
+        for (String id : kit) if (id != null && !Teaching.isLearned(run, id)) return id;
+        return null;
+    }
+
+    /** Next unlearned dark lesson: dark spell -> dark rune. */
+    private static String nextDarkLesson(LearnMagicGame game) {
+        String[] kit = {Teaching.darkSpell(game.data), Teaching.darkRune(game.data)};
+        for (String id : kit) if (id != null && !Teaching.isLearned(game.run, id)) return id;
+        return null;
+    }
+
+    /** Lesson option: literal title with the spell / rune name (and the dark tuition), action "learn:<id>". */
+    private static DialogueBox.Option lessonOption(Loc loc, LearnMagicGame game, String id, boolean dark) {
+        String name = loc.t(Teaching.nameKey(game.data, id));
+        int cost = Teaching.lessonCost(game.data, id);
+        String prefix;
+        if (dark) {
+            prefix = "dlg.dark.lesson";
+        } else if (Teaching.spellOrNull(game.data, id) != null) {
+            prefix = "dlg.director.lesson.bloom";
+        } else if (id.equals(Teaching.lanceRune(game.data, game.run.elementId))) {
+            prefix = "dlg.director.lesson.lance";
+        } else {
+            prefix = "dlg.director.lesson.ring";
+        }
+        DialogueBox.Option o = opt(loc, "dlg.lesson.t", prefix, "learn:" + id);
+        o.title = dark ? loc.f("dlg.dark.lesson.t", name, cost) : loc.f("dlg.lesson.t", name);
+        return o;
     }
 
     private static DialogueBox.Option opt(Loc loc, String titleKey, String prefix, String action) {
@@ -136,10 +195,17 @@ public final class TownDialogues {
     public static final class Result {
         public final String[] notice;
         public final String openScreen;
+        /** Optional already-localized body of the notice (e.g. "Выучено: Огненный всполох"). */
+        public final String noticeText;
 
         public Result(String[] notice, String openScreen) {
+            this(notice, openScreen, null);
+        }
+
+        public Result(String[] notice, String openScreen, String noticeText) {
             this.notice = notice;
             this.openScreen = openScreen;
+            this.noticeText = noticeText;
         }
     }
 
@@ -147,6 +213,27 @@ public final class TownDialogues {
     public static Result apply(LearnMagicGame game, String action) {
         if (action == null) return null;
         RunState run = game.run;
+        if (action.startsWith("learn:")) {
+            // teacher lesson: knowledge for free (director) or for dark orbs (dark mentor)
+            String id = action.substring("learn:".length());
+            if (!Teaching.exists(game.data, id)) return null;
+            String name = game.loc.t(Teaching.nameKey(game.data, id));
+            boolean dark = Teaching.isDarkLesson(game.data, id);
+            String speaker = dark ? "npc.dark.name" : "npc.director.name";
+            if (Teaching.isLearned(run, id)) {
+                return new Result(new String[]{speaker, "dlg.learn.done"}, null, game.loc.f("dlg.learn.already", name));
+            }
+            int cost = Teaching.lessonCost(game.data, id);
+            if (cost > 0 && run.darkOrbs < cost) {
+                game.audio.play("ui_switch", 0.35f, 0.55f);
+                return new Result(new String[]{speaker, "dlg.dark.need"}, null, game.loc.f("dlg.dark.need", name, cost, run.darkOrbs));
+            }
+            if (cost > 0) run.darkOrbs -= cost;
+            Teaching.learn(run, id);
+            game.audio.play("orb_power", 0.7f, dark ? 0.8f : 1.12f);
+            return new Result(new String[]{speaker, "dlg.learn.done"}, null,
+                    game.loc.f(dark ? "dlg.dark.learned" : "dlg.learn.done", name, cost));
+        }
         switch (action) {
             case "accept_first": {
                 Quests.start(run, Quests.FIRST_STEPS);
@@ -165,6 +252,10 @@ public final class TownDialogues {
                 return new Result(null, "shop");
             case "start_training":
                 return new Result(null, "training");
+            case "travel_dark": {
+                game.audio.play("ui_switch", 0.6f, 0.8f);
+                return new Result(null, "dark_lands");
+            }
             default:
                 return null;
         }

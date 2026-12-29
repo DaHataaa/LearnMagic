@@ -56,12 +56,43 @@ public final class LearnMagicGame extends Game {
         audio.startAmbience();
         // demo/screenshot autopilot always starts with a clean, unsaved run
         run = RunState.loadOrNew(options.freshRun || (options.demo && !options.keepRun));
+        // knowledge: drop unknown ids; a run that already chose its element always knows its bolt
+        com.learnmagic.gameplay.Teaching.normalize(run, data);
         // dev: --giveOrbs N adds N orbs of EVERY element (prices mix own element with small off-element extras)
         if (options.giveOrbs > 0) for (int i = 0; i < run.elementOrbs.length; i++) run.elementOrbs[i] += options.giveOrbs;
         if (options.givePower > 0) run.powerOrbs += options.givePower;
         if (options.giveDark > 0) run.darkOrbs += options.giveDark;
         String scene = options.scene;
         if (scene == null) scene = options.demo ? "clearing" : run.savedAt;
+        // dev: --element X performs the ritual of X (for --scene clearing / --demo / tree screenshots)
+        if (options.element != null && !options.element.isEmpty()) {
+            if (!run.elementChosen || !options.element.equals(run.elementId)) {
+                com.learnmagic.gameplay.Teaching.chooseElement(run, data, options.element);
+            }
+        }
+        boolean clearingScene = "clearing".equals(scene) || "clearing_dark".equals(scene)
+                || (run.savedAt != null && run.savedAt.startsWith("clearing"));
+        // a fresh run that starts in the clearing (dev/demo) still needs an element to cast anything:
+        // the ritual is auto-performed with fire (or --element), and the demo autopilot knows the whole kit
+        if (!run.elementChosen && (options.demo || clearingScene || options.learnAll)) {
+            com.learnmagic.gameplay.Teaching.chooseElement(run, data, "fire");
+        }
+        if (options.learnAll || options.demo) {
+            com.learnmagic.gameplay.Teaching.learnAll(run, data);
+            if (options.demo) {
+                // the autopilot uses the kit of the run's own element (data order would pick fire)
+                run.spellSlots = new java.util.ArrayList<>();
+                run.runeSlots = new java.util.ArrayList<>();
+                String bolt = com.learnmagic.gameplay.Teaching.boltSpell(data, run.elementId);
+                String bloom = com.learnmagic.gameplay.Teaching.bloomSpell(data, run.elementId);
+                String lance = com.learnmagic.gameplay.Teaching.lanceRune(data, run.elementId);
+                String ring = com.learnmagic.gameplay.Teaching.ringRune(data, run.elementId);
+                if (bolt != null) run.spellSlots.add(bolt);
+                if (bloom != null) run.spellSlots.add(bloom);
+                if (lance != null) run.runeSlots.add(lance);
+                if (ring != null) run.runeSlots.add(ring);
+            }
+        }
         if ("town".equals(scene)) {
             run.savedAt = "town";
             setScreen(new TownScreen(this, options));
@@ -80,12 +111,20 @@ public final class LearnMagicGame extends Game {
         } else if ("crucible".equals(scene)) {
             run.savedAt = "int_forge";
             setScreen(new com.learnmagic.interior.OrbCrucibleScreen(this, options, 288f, 172f));
+        } else if ("ritual".equals(scene)) {
+            run.savedAt = "int_school";
+            setScreen(new com.learnmagic.interior.ElementRitualScreen(this, options, "school", 352f, 104f));
         } else if (scene.startsWith("int_") && InteriorMap.isInterior(scene.substring(4))) {
             run.savedAt = scene;
             setScreen(new InteriorScreen(this, options, scene.substring(4)));
         } else if (InteriorMap.isInterior(scene)) {
             run.savedAt = "int_" + scene;
             setScreen(new InteriorScreen(this, options, scene));
+        } else if ("clearing_dark".equals(scene)) {
+            // the dark clearing (saved there, or --scene clearing_dark): dark orbs drop only here
+            if (!run.elementChosen) com.learnmagic.gameplay.Teaching.chooseElement(run, data, "fire");
+            run.savedAt = "clearing_dark";
+            setScreen(new SandboxScreen(this, options, true));
         } else {
             run.savedAt = "clearing";
             setScreen(new SandboxScreen(this, options));

@@ -25,6 +25,7 @@ import com.learnmagic.data.SpellDef;
 import com.learnmagic.gameplay.CoreTree;
 import com.learnmagic.gameplay.Loadout;
 import com.learnmagic.gameplay.OrbCrafting;
+import com.learnmagic.gameplay.Teaching;
 import com.learnmagic.gameplay.PlayerMods;
 import com.learnmagic.gameplay.RuneTree;
 import com.learnmagic.gameplay.SigilData;
@@ -294,28 +295,41 @@ public final class TreeScreen extends ScreenAdapter {
         return new float[]{left + col * (w + gap), top - h, w, h};
     }
 
-    /** Learned-item row rect {x, y, w, h} in the pool below the slot cards (one row per learned spell / rune). */
+    /** Learned-item cell rect {x, y, w, h}: two columns of three rows under the slot cards (up to 6 learned items). */
     private float[] poolRowRect(int i) {
-        float left = treeLeft(), w = treeRight() - left;
-        float h = 23f, step = 24.5f;
-        float top = 116f - i * step;
-        return new float[]{left, top - h, w, h};
+        float left = treeLeft(), total = treeRight() - left, gap = 8f;
+        float cw = (total - gap) * 0.5f, h = 22.5f, step = 25f;
+        int col = i % 2, row = i / 2;
+        float top = 116f - row * step;
+        return new float[]{left + col * (cw + gap), top - h, cw, h};
     }
 
-    /** Ids shown in the learned pool: all spells first, then all runes (data order). */
+    /** Font of the learned pool: small when the widest learned name + its slot tag fit into a cell, else tiny. */
+    private BitmapFont poolFont(ArrayList<String> pool) {
+        float cw = (treeRight() - treeLeft() - 8f) * 0.5f;
+        for (String id : pool) {
+            layout.setText(game.fonts.small, idName(id));
+            if (24f + layout.width + 8f + 40f > cw) return game.fonts.tiny;
+        }
+        return game.fonts.small;
+    }
+
+    /** Ids shown in the learned pool: learned spells first, then learned runes (data order). */
     private ArrayList<String> poolIds() {
         ArrayList<String> out = new ArrayList<>();
-        out.addAll(Loadout.knownSpells(game.data));
-        out.addAll(Loadout.knownRunes(game.data));
+        out.addAll(Loadout.knownSpells(game.run, game.data));
+        out.addAll(Loadout.knownRunes(game.run, game.data));
         return out;
     }
 
+    /** True when the id names a spell in the catalogue (learned or not). */
     private boolean isSpellId(String id) {
-        return id != null && Loadout.knownSpells(game.data).contains(id);
+        return id != null && Loadout.allSpells(game.data).contains(id);
     }
 
+    /** True when the id names a rune in the catalogue (learned or not). */
     private boolean isRuneId(String id) {
-        return id != null && Loadout.knownRunes(game.data).contains(id);
+        return id != null && Loadout.allRunes(game.data).contains(id);
     }
 
     private SpellDef spellOf(String id) {
@@ -324,6 +338,12 @@ public final class TreeScreen extends ScreenAdapter {
 
     private RuneDef runeOf(String id) {
         return isRuneId(id) ? game.data.rune(id) : null;
+    }
+
+    /** Colour hex of an element id, including the corrupted "dark" (not one of the four orb elements). */
+    private String elementHex(String id) {
+        if ("dark".equals(id)) return OrbCrafting.DARK_HEX;
+        return elementColorHex(elementIndex(id));
     }
 
     private int elementIndex(String id) {
@@ -1104,12 +1124,28 @@ public final class TreeScreen extends ScreenAdapter {
         for (int k = 0; k < 4; k++) drawSlotCard(k, ids[k]);
         text(batch, game.fonts.small, game.loc.t("slots.learned"), treeLeft() + 2f, 135f, tmp.set(0.88f, 0.78f, 0.58f, 0.95f), true);
         ArrayList<String> pool = poolIds();
-        for (int i = 0; i < pool.size(); i++) drawPoolRow(i, pool.get(i), ids);
+        BitmapFont font = poolFont(pool);
+        int shown = Math.min(6, pool.size());
+        for (int i = 0; i < shown; i++) drawPoolRow(i, pool.get(i), ids, font);
+        if (pool.size() < 6) {
+            // remind where the rest of the knowledge comes from (mentors, not orbs)
+            int rowsUsed = (shown + 1) / 2;
+            float hintTop = 116f - rowsUsed * 25f;
+            wrapped(batch, game.fonts.tiny, game.loc.t("slots.lockedHint"), treeLeft() + 2f, hintTop, treeRight() - treeLeft() - 4f,
+                    12f, tmp.set(0.62f, 0.58f, 0.64f, 0.92f), false);
+        }
+    }
+
+    /** Sprite of a spell: its quick-cast projectile, or the orb ball of its element for blasts. */
+    private TextureRegion spellSprite(SpellDef sp) {
+        if (sp.quick != null && sp.quick.sprite != null && !sp.quick.sprite.isEmpty()) return game.art.projectile(sp.quick.sprite);
+        String el = sp.element == null ? "fire" : sp.element;
+        return game.art.projectile("fire".equals(el) ? "fireball" : "fireball_" + el);
     }
 
     /** Icon of a spell inside a {@code box}-sized square centred on (cx, cy). */
     private void drawSpellIcon(SpellDef sp, float cx, float cy, float box) {
-        TextureRegion icon = "fire_spark".equals(sp.id) ? game.art.bolt : game.art.fireball;
+        TextureRegion icon = spellSprite(sp);
         float scale = Math.min(3f, box / Math.max(1, Math.max(icon.getRegionWidth(), icon.getRegionHeight())));
         float iw = icon.getRegionWidth() * scale, ih = icon.getRegionHeight() * scale;
         batch.setColor(Color.WHITE);
@@ -1133,6 +1169,15 @@ public final class TreeScreen extends ScreenAdapter {
                 sel ? tmp.set(1f, 0.84f, 0.5f, 0.85f) : tmp.set(0.5f, 0.44f, 0.42f, 0.5f));
         ctext(batch, game.fonts.tiny, Integer.toString(k + 1), x + 15.5f, top - 10f,
                 sel ? tmp.set(1f, 0.92f, 0.72f, 1f) : tmp.set(0.86f, 0.8f, 0.72f, 0.92f), false);
+        if (id == null) {
+            // empty slot: nothing learned for it yet (the ritual and the mentors teach knowledge)
+            ctext(batch, game.fonts.small, "—", x + 38f, top - 10f, tmp.set(0.5f, 0.46f, 0.52f, 0.9f), false);
+            text(batch, game.fonts.small, game.loc.t("slots.empty"), x + 53f, top - 9f, tmp.set(0.62f, 0.58f, 0.64f, 0.92f), false);
+            wrapped(batch, game.fonts.tiny, game.loc.t(k < 2 ? "slots.emptySpell" : "slots.emptyRune"), x + 10f, y + 38f, w - 20f,
+                    11.5f, tmp.set(0.56f, 0.53f, 0.6f, 0.9f), false);
+            if (sel) bracket(x - 3f, y - 3f, x + w + 3f, top + 3f);
+            return;
+        }
         // icon
         float icx = x + 38f, icy = top - 14f;
         SpellDef sp = spellOf(id);
@@ -1152,7 +1197,7 @@ public final class TreeScreen extends ScreenAdapter {
         text(batch, game.fonts.tiny, mana, x + 8f, y + 9f, tmp.set(0.8f, 0.76f, 0.72f, 0.92f), false);
         String el = sp != null ? sp.element : (rn != null ? rn.element : null);
         if (el != null) {
-            Color ec = Colors.hex(elementColorHex(elementIndex(el)));
+            Color ec = Colors.hex(elementHex(el));
             String elName = game.loc.t("element." + el);
             layout.setText(game.fonts.tiny, elName);
             text(batch, game.fonts.tiny, elName, x + w - 8f - layout.width, y + 9f, tmp.set(ec.r, ec.g, ec.b, 0.95f), false);
@@ -1160,7 +1205,7 @@ public final class TreeScreen extends ScreenAdapter {
         if (sel) bracket(x - 3f, y - 3f, x + w + 3f, top + 3f);
     }
 
-    private void drawPoolRow(int i, String id, String[] ids) {
+    private void drawPoolRow(int i, String id, String[] ids, BitmapFont font) {
         float[] r = poolRowRect(i);
         float x = r[0], y = r[1], w = r[2], h = r[3];
         boolean hov = hoverPool == i;
@@ -1169,18 +1214,19 @@ public final class TreeScreen extends ScreenAdapter {
                 : (hov ? tmp.set(0.11f, 0.09f, 0.12f, 0.94f) : tmp.set(0.065f, 0.054f, 0.082f, 0.84f)));
         Draw.frame(batch, game.art.white, x, y, w, h, 1f, held ? tmp.set(1f, 0.82f, 0.46f, 0.85f)
                 : (hov ? tmp.set(0.8f, 0.72f, 0.6f, 0.55f) : tmp.set(0.5f, 0.44f, 0.42f, 0.28f)));
-        float icx = x + 15f, icy = y + h * 0.5f;
+        float icx = x + 13f, icy = y + h * 0.5f;
         SpellDef sp = spellOf(id);
         RuneDef rn = runeOf(id);
-        if (sp != null) drawSpellIcon(sp, icx, icy, 18f);
-        else if (rn != null) Draw.pixelPath(batch, game.art.white, rn.glyph, rn.glyph.length, icx, icy - 1f, 18f, 1, tmp.set(1f, 0.76f, 0.45f, 0.95f));
-        text(batch, game.fonts.small, idName(id), x + 28f, y + h - 6f,
+        if (sp != null) drawSpellIcon(sp, icx, icy, 17f);
+        else if (rn != null) Draw.pixelPath(batch, game.art.white, rn.glyph, rn.glyph.length, icx, icy - 1f, 17f, 1, tmp.set(1f, 0.76f, 0.45f, 0.95f));
+        float nameTop = font == game.fonts.tiny ? y + h - 6f : y + h - 5f;
+        text(batch, font, idName(id), x + 24f, nameTop,
                 held ? tmp.set(1f, 0.94f, 0.78f, 1f) : tmp.set(0.93f, 0.89f, 0.83f, 0.96f), hov || held);
         int slot = Loadout.slotOf(ids, id);
         String tag = held ? game.loc.t("slots.held") : (slot >= 0 ? game.loc.f("slots.inslot", slot + 1) : "");
         if (!tag.isEmpty()) {
             layout.setText(game.fonts.tiny, tag);
-            text(batch, game.fonts.tiny, tag, x + w - 8f - layout.width, y + h - 7f,
+            text(batch, game.fonts.tiny, tag, x + w - 6f - layout.width, y + h - 6.5f,
                     held ? tmp.set(1f, 0.88f, 0.58f, 1f) : tmp.set(0.72f, 0.68f, 0.66f, 0.92f), false);
         }
     }
@@ -1265,6 +1311,10 @@ public final class TreeScreen extends ScreenAdapter {
             String mana = sp != null ? game.loc.f("slots.mana2", Math.round(sp.quick.manaCost), Math.round(sp.charged.manaCost))
                     : game.loc.f("slots.mana1", Math.round(rn.manaCost));
             text(batch, game.fonts.small, mana, px + 12f, y - 3f, tmp.set(0.96f, 0.88f, 0.68f, 0.96f), true);
+        } else {
+            text(batch, game.fonts.body, game.loc.t("slots.empty"), px + 12f, cy - 21f, tmp.set(0.72f, 0.68f, 0.72f, 0.95f), true);
+            wrapped(batch, game.fonts.small, game.loc.t(k < 2 ? "slots.emptySpell" : "slots.emptyRune"), px + 12f, cy - 44f, 180f, 16f,
+                    tmp.set(0.78f, 0.74f, 0.76f, 0.92f), false);
         }
         // rule reminder anchored to the bottom of the panel
         wrapList(game.fonts.tiny, game.loc.t("slots.note"), PANEL_W - 24f);

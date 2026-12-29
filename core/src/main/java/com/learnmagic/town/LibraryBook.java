@@ -23,7 +23,8 @@ public final class LibraryBook {
             new Chapter("elements", "book.elements.title", "book.elements.body"),
             new Chapter("orbs", "book.orbs.title", "book.orbs.body"),
             new Chapter("sigils", "book.sigils.title", "book.sigils.body"),
-            new Chapter("hearthglen", "book.hearthglen.title", "book.hearthglen.body")
+            new Chapter("hearthglen", "book.hearthglen.title", "book.hearthglen.body"),
+            new Chapter("dark", "book.dark.title", "book.dark.body")
     };
 
     private LibraryBook() {

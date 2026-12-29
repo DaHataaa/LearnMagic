@@ -64,7 +64,7 @@ class TownMechanicsTest {
     @Test
     void knowledgeChaptersAreRecordedOnce() {
         RunState run = new RunState();
-        assertEquals(4, LibraryBook.chapters().length);
+        assertEquals(5, LibraryBook.chapters().length, "four old chapters + the chapter about the dark and the crucible");
         for (LibraryBook.Chapter c : LibraryBook.chapters()) {
             assertFalse(run.learned(c.id));
         }
@@ -96,7 +96,8 @@ class TownMechanicsTest {
                     "shop.power", "shop.bought.apple", "shop.bought.bread", "shop.hint.orbs",
                     "train.title", "train.end", "train.mana", "train.stats",
                     "book.title", "book.close", "book.hint", "book.page", "book.read",
-                    "prop.cabinet.notice2", "dlg.journal.knowledge", "dlg.journal.knowledge.none", "dlg.journal.knowledge.count"
+                    "prop.cabinet.notice2", "dlg.journal.knowledge", "dlg.journal.knowledge.none", "dlg.journal.knowledge.count",
+                    "book.dark.title", "book.dark.body", "act.ritual", "ritual.title"
             };
             for (String k : fixed) need(root, lang, k);
             for (ShopItems.Item it : ShopItems.all()) need(root, lang, it.nameKey, it.descKey, it.boughtKey);

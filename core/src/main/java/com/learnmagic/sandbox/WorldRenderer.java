@@ -428,7 +428,7 @@ public final class WorldRenderer {
         if (!world.dead) {
             float fx0 = p.pos.x + MathUtils.cos(p.facing) * 8f;
             float fy0 = p.pos.y + 8f + MathUtils.sin(p.facing) * 8f;
-            ElementDef el = world.activeSpellDef().element == null ? null : world.data.element(world.activeSpellDef().element);
+            ElementDef el = world.activeSpellDef().element == null ? null : world.data.visual(world.activeSpellDef().element);
             Color col = el == null ? Colors.ORANGE : Colors.hex(el.color);
             // subtle idle hand glow
             batch.setColor(col.r, col.g, col.b, 0.22f + 0.05f * MathUtils.sin(time * 4f));
@@ -436,7 +436,7 @@ public final class WorldRenderer {
 
             if (p.charging) {
                 SpellDef spell = world.data.spell(p.spells.get(p.chargingSpell));
-                ElementDef sel = world.data.element(spell.element);
+                ElementDef sel = world.data.visual(spell.element);
                 Color sc = Colors.hex(sel.color);
                 float full = Math.max(0.05f, p.chargeFull);
                 float pr = Math.min(1f, p.chargeElapsed / full);
@@ -742,7 +742,7 @@ public final class WorldRenderer {
             chargeProgress = Math.min(1f, p.chargeElapsed / Math.max(0.05f, p.chargeFull));
         } else {
             SpellDef sp = world.activeSpellDef();
-            ElementDef el = world.data.element(sp.element);
+            ElementDef el = world.data.visual(sp.element);
             c.set(Colors.hex(el.color));
         }
 

@@ -93,9 +93,18 @@ public final class SandboxScreen extends ScreenAdapter {
     private int windowedHeight = 720;
 
     public SandboxScreen(LearnMagicGame game, LaunchOptions options) {
+        this(game, options, false);
+    }
+
+    /**
+     * @param forceDark true opens the clearing as the dark location (the dark mentor's path);
+     *                  a save made in the dark lands ("clearing_dark") also reopens it dark.
+     */
+    public SandboxScreen(LearnMagicGame game, LaunchOptions options, boolean forceDark) {
         this.game = game;
         this.options = options;
-        this.arena = new Arena(options.darkZone);
+        boolean dark = options.darkZone || forceDark || (!options.demo && "clearing_dark".equals(game.run.savedAt));
+        this.arena = new Arena(dark);
         this.world = new SandboxWorld(game.data, game.fx, game.audio, game.loc, arena, game.run);
         this.worldRenderer = new WorldRenderer(game.art, game.fx);
         this.hud = new Hud(game.art, game.fonts, game.data);

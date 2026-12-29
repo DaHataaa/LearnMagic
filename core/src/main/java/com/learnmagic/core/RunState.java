@@ -29,8 +29,15 @@ public final class RunState {
     public int powerOrbs;
     /** Dark (corrupted) orbs: dropped only in dark locations, otherwise crafted in the orb crucible. */
     public int darkOrbs;
-    /** Chosen base element id. */
+    /** Chosen base element id (fixed for the run by the ritual of the element). */
     public String elementId = "fire";
+    /** True once the ritual of the element (rune circle in the school) has been performed. */
+    public boolean elementChosen;
+    /**
+     * Knowledge learned from teachers: spell and rune ids (see gameplay.Teaching / Loadout).
+     * A fresh run knows nothing until the ritual awakens the bolt of the chosen element.
+     */
+    public ArrayList<String> learned = new ArrayList<>();
     /** Last scene: "town", "clearing" or "int_<room>". */
     public String savedAt = "town";
     /**
@@ -89,6 +96,7 @@ public final class RunState {
         r.powerOrbs = Math.max(0, r.powerOrbs);
         r.darkOrbs = Math.max(0, r.darkOrbs);
         if (r.elementId == null) r.elementId = "fire";
+        if (r.learned == null) r.learned = new ArrayList<>();
         if (r.savedAt == null) r.savedAt = "town";
         if (r.sigils == null) r.sigils = new ArrayList<>();
         r.sigils.removeIf(s -> s == null || s.formId == null);

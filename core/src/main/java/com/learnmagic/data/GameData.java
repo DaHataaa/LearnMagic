@@ -83,6 +83,30 @@ public final class GameData {
         return d;
     }
 
+    /**
+     * Visual stand-in for dark magic: darkness is not one of the four orb elements and is
+     * never counted in the orb tray or the orb prices, it only colours dark spells and runes.
+     */
+    public static final ElementDef DARK_VISUAL = darkVisual();
+
+    private static ElementDef darkVisual() {
+        ElementDef e = new ElementDef();
+        e.id = "dark";
+        e.nameKey = "element.dark";
+        e.color = "#a03cd0";
+        e.glow = "#ff5a8a";
+        e.dark = "#2a1238";
+        e.orb = "dark";
+        e.statusEffect = "burn";
+        return e;
+    }
+
+    /** Element definition used for colours of spells / runes: the four orb elements or dark. */
+    public ElementDef visual(String id) {
+        if ("dark".equals(id)) return DARK_VISUAL;
+        return element(id);
+    }
+
     public EffectDef effect(String id) {
         if (id == null || id.isEmpty()) return null;
         EffectDef d = effectsById.get(id);
