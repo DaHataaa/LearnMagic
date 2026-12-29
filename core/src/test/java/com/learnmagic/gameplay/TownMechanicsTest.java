@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Pure-logic checks for the town mechanics: shop purchases, orb exchange, knowledge. */
+/** Pure-logic checks for the town mechanics: shop purchases, knowledge (orb conversion lives in OrbCraftingTest). */
 class TownMechanicsTest {
 
     @Test
@@ -62,18 +62,6 @@ class TownMechanicsTest {
     }
 
     @Test
-    void exchangeConvertsFourElementalOrbsIntoOnePowerOrb() {
-        RunState run = new RunState();
-        run.elementOrbs = new int[]{3, 3, 0, 0};
-        assertEquals(ShopItems.RESULT_OK, ShopItems.exchange(run));
-        assertEquals(1, run.powerOrbs);
-        assertEquals(2, run.totalOrbs());
-        assertEquals(ShopItems.RESULT_NO_ORBS, ShopItems.exchange(run));
-        assertEquals(1, run.powerOrbs);
-        assertEquals(0, ShopItems.EXCHANGE_COST - 4);
-    }
-
-    @Test
     void knowledgeChaptersAreRecordedOnce() {
         RunState run = new RunState();
         assertEquals(4, LibraryBook.chapters().length);
@@ -105,8 +93,7 @@ class TownMechanicsTest {
             String[] fixed = {
                     "act.read", "act.train", "dlg.merchant.buy.t", "dlg.trainer.practice.t",
                     "shop.title", "shop.buy", "shop.max", "shop.owned", "shop.hint", "shop.noOrbs", "shop.limit",
-                    "shop.power", "shop.bought.apple", "shop.bought.bread", "shop.exchange.name", "shop.exchange.desc",
-                    "shop.exchange.btn", "shop.exchange.done",
+                    "shop.power", "shop.bought.apple", "shop.bought.bread", "shop.hint.orbs",
                     "train.title", "train.end", "train.mana", "train.stats",
                     "book.title", "book.close", "book.hint", "book.page", "book.read",
                     "prop.cabinet.notice2", "dlg.journal.knowledge", "dlg.journal.knowledge.none", "dlg.journal.knowledge.count"

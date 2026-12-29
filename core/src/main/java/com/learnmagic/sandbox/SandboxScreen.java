@@ -95,7 +95,7 @@ public final class SandboxScreen extends ScreenAdapter {
     public SandboxScreen(LearnMagicGame game, LaunchOptions options) {
         this.game = game;
         this.options = options;
-        this.arena = new Arena();
+        this.arena = new Arena(options.darkZone);
         this.world = new SandboxWorld(game.data, game.fx, game.audio, game.loc, arena, game.run);
         this.worldRenderer = new WorldRenderer(game.art, game.fx);
         this.hud = new Hud(game.art, game.fonts, game.data);
@@ -459,15 +459,21 @@ public final class SandboxScreen extends ScreenAdapter {
         // orbs are real shadow-casting lights in their element colour
         for (Orb o : world.orbs) {
             boolean power = "power".equals(o.kind);
+            boolean dark = "dark".equals(o.kind);
             float cr, cg, cb;
             if (power) {
-                cr = 0.72f; cg = 0.56f; cb = 1f;
+                // the orb of power is LIGHT: a warm white-gold glow
+                cr = 1f; cg = 0.9f; cb = 0.66f;
+            } else if (dark) {
+                // the dark orb is CORRUPTED: a sickly violet-magenta gloom
+                cr = 0.64f; cg = 0.25f; cb = 0.82f;
             } else {
                 int idx = world.elementIndex(o.kind);
                 Color ec = Colors.hex(world.data.elements.get(Math.max(0, idx)).color);
                 cr = ec.r; cg = ec.g; cb = ec.b;
             }
-            Light2D ol = L.addDynamic(o.x, o.y, power ? 84f : 62f, cr, cg, cb, power ? 0.95f : 0.82f);
+            Light2D ol = L.addDynamic(o.x, o.y, power ? 84f : (dark ? 72f : 62f), cr, cg, cb,
+                    power ? 0.95f : (dark ? 0.86f : 0.82f));
             ol.core = 0.5f;
         }
 

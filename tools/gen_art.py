@@ -299,11 +299,13 @@ def build_wisp():
 
 
 # --------------------------------------------------------------------------
-# ORBS (sheet 12x12 cells; 4 frames each for fire, water, earth, air, power)
+# ORBS (sheet 12x12 cells; 4 frames each for fire, water, earth, air, power, dark)
 # --------------------------------------------------------------------------
 # Orbs are glossy 12x12 pixel spheres with rim shading, a top-left highlight and
 # animated sparks around the silhouette. Different kind palettes make them read
-# as "collect me" against the calmer ground.
+# as "collect me" against the calmer ground. The orb of power is LIGHT (a pale
+# golden-white pearl), the dark orb is CORRUPTED (near-black violet with a
+# smouldering magenta crack and a sickly violet halo).
 ORB_PAL_FIRE = {
     "O": hx("#4e1f17"),  # dark rim
     "R": hx("#8f3a1f"),  # lower shade
@@ -313,13 +315,24 @@ ORB_PAL_FIRE = {
     "W": hx("#fff3cf"),  # specular
 }
 ORB_PAL = ORB_PAL_FIRE  # projectiles reuse the fire palette
+# Orb of power: LIGHT. Pale golden-white pearl with a warm rim and white sparks.
 ORB_PAL_POWER = {
-    "O": hx("#241c4a"),
-    "P": hx("#45358f"),
-    "V": hx("#745ee0"),
-    "L": hx("#b7a2ff"),
-    "W": hx("#ffffff"),
-    "Y": hx("#ffe7a6"),
+    "O": hx("#8a6a34"),   # warm rim
+    "R": hx("#c29a52"),   # lower shade
+    "F": hx("#f0d488"),   # body
+    "f": hx("#ffe9a8"),   # lit body
+    "Y": hx("#fff7de"),   # highlight
+    "W": hx("#ffffff"),   # specular
+}
+# Dark orb: CORRUPTED. Almost black violet, a jagged glowing crack and a smothered glint.
+ORB_PAL_DARK = {
+    "O": hx("#0d0714"),   # near-black rim
+    "P": hx("#221132"),   # dark violet body
+    "R": hx("#150a20"),   # lower shade
+    "V": hx("#45206b"),   # violet body light
+    "L": hx("#a03cd0"),   # glowing crack
+    "M": hx("#ff5a8a"),   # hot magenta core of the corruption
+    "W": hx("#d8b8ee"),   # dim, almost smothered specular
 }
 # One fixed palette per element + power; every orb shares the same glossy sphere
 # geometry so players can tell them apart by colour and fixed HUD position.
@@ -350,6 +363,7 @@ ORB_PALETTES = {
         "W": hx("#ffffff"),
     },
     "power": ORB_PAL_POWER,
+    "dark": ORB_PAL_DARK,
 }
 ORB_SPHERE_BASE = [
     "............",
@@ -382,14 +396,31 @@ ORB_SPHERE_BASE_B = [
 ORB_POWER_BASE = [
     "............",
     "....OOOO....",
+    "...OffffO...",
+    "..OfYYYffO..",
+    "..OfYWWYfO..",
+    ".OffYWWYYfO.",
+    ".OffYYYYffO.",
+    ".OffffYYFFO.",
+    "..OFffFFRO..",
+    "...OFFFRO...",
+    "....OOOO....",
+    "............",
+]
+# The corrupted dark orb: blackened rim, violet body, a bright magenta/violet
+# crack running from the upper right down across the sphere, and a pale glint
+# that is almost swallowed by the darkness.
+ORB_DARK_BASE = [
+    "............",
+    "....OOOO....",
     "...OPPPPO...",
-    "..OPVVVVPO..",
-    "..OVLWWLVO..",
-    ".OPVLWWLVPO.",
-    ".OPVLLVVPPO.",
-    ".OPPVVVVPPO.",
-    "..OPPVVPPO..",
-    "...OPPPPO...",
+    "..OPPVVVPO..",
+    "..OPVLMPPO..",
+    ".OPPVLMMPPO.",
+    ".OPPPVLMPPO.",
+    ".ORPPVLMPPO.",
+    "..ORPVLPPO..",
+    "...ORPRRO...",
     "....OOOO....",
     "............",
 ]
@@ -401,19 +432,29 @@ _ELEMENT_SPARKS = [
     [(1, 1, "Y"), (9, 4, "f"), (10, 10, "Y"), (2, 9, "F")],
 ]
 ORB_SPARKS = {k: _ELEMENT_SPARKS for k in ("fire", "water", "earth", "air")}
+# light sparks around the orb of power: white / pale gold motes
 ORB_SPARKS["power"] = [
-    [(2, 1, "Y"), (10, 3, "L"), (9, 10, "Y"), (1, 8, "V")],
-    [(1, 3, "Y"), (10, 5, "W"), (8, 11, "Y"), (3, 9, "V")],
-    [(3, 0, "Y"), (11, 4, "L"), (9, 9, "Y"), (0, 7, "V")],
-    [(1, 1, "Y"), (9, 4, "W"), (10, 10, "Y"), (2, 9, "V")],
+    [(2, 1, "W"), (10, 3, "f"), (9, 10, "Y"), (1, 8, "f")],
+    [(1, 3, "Y"), (10, 5, "W"), (8, 11, "f"), (3, 9, "Y")],
+    [(3, 0, "f"), (11, 4, "W"), (9, 9, "Y"), (0, 7, "f")],
+    [(1, 1, "W"), (9, 4, "Y"), (10, 10, "f"), (2, 9, "Y")],
 ]
-ORB_ORDER = ["fire", "water", "earth", "air", "power"]
+# corrupted motes around the dark orb: dull violet with a couple of magenta embers
+ORB_SPARKS["dark"] = [
+    [(2, 1, "V"), (10, 3, "M"), (9, 10, "V"), (1, 8, "P")],
+    [(1, 3, "P"), (10, 5, "L"), (8, 11, "V"), (3, 9, "M")],
+    [(3, 0, "V"), (11, 4, "P"), (9, 9, "M"), (0, 7, "V")],
+    [(1, 1, "L"), (9, 4, "V"), (10, 10, "P"), (2, 9, "V")],
+]
+ORB_ORDER = ["fire", "water", "earth", "air", "power", "dark"]
 
 
 def orb_frame(kind: str, i: int):
     pal = ORB_PALETTES[kind]
     if kind == "power":
         base = ORB_POWER_BASE
+    elif kind == "dark":
+        base = ORB_DARK_BASE
     else:
         base = ORB_SPHERE_BASE if i % 2 == 0 else ORB_SPHERE_BASE_B
     img = from_rows(base, pal)
@@ -424,7 +465,7 @@ def orb_frame(kind: str, i: int):
 
 
 def build_orbs():
-    # 20 frames of 12x12: fire 0-3, water 4-7, earth 8-11, air 12-15, power 16-19
+    # 24 frames of 12x12: fire 0-3, water 4-7, earth 8-11, air 12-15, power 16-19, dark 20-23
     sheet = Image.new("RGBA", (12 * 4 * len(ORB_ORDER), 12), (0, 0, 0, 0))
     for k, kind in enumerate(ORB_ORDER):
         for i in range(4):

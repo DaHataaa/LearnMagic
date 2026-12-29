@@ -59,6 +59,7 @@ public final class LearnMagicGame extends Game {
         // dev: --giveOrbs N adds N orbs of EVERY element (prices mix own element with small off-element extras)
         if (options.giveOrbs > 0) for (int i = 0; i < run.elementOrbs.length; i++) run.elementOrbs[i] += options.giveOrbs;
         if (options.givePower > 0) run.powerOrbs += options.givePower;
+        if (options.giveDark > 0) run.darkOrbs += options.giveDark;
         String scene = options.scene;
         if (scene == null) scene = options.demo ? "clearing" : run.savedAt;
         if ("town".equals(scene)) {
@@ -76,6 +77,9 @@ public final class LearnMagicGame extends Game {
         } else if ("sigil".equals(scene)) {
             run.savedAt = "int_forge";
             setScreen(new SigilForgeScreen(this, options, 288f, 172f));
+        } else if ("crucible".equals(scene)) {
+            run.savedAt = "int_forge";
+            setScreen(new com.learnmagic.interior.OrbCrucibleScreen(this, options, 288f, 172f));
         } else if (scene.startsWith("int_") && InteriorMap.isInterior(scene.substring(4))) {
             run.savedAt = scene;
             setScreen(new InteriorScreen(this, options, scene.substring(4)));

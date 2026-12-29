@@ -1,6 +1,6 @@
 package com.learnmagic.sandbox;
 
-/** Collectible upgrade orb ("fire"/"water"/"earth"/"air"/"power"). */
+/** Collectible upgrade orb ("fire"/"water"/"earth"/"air"/"power"/"dark"). */
 public final class Orb {
     public float x;
     public float y;

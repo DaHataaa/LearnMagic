@@ -3,20 +3,21 @@ package com.learnmagic.town;
 import com.learnmagic.core.RunState;
 
 /**
- * Marta's shop catalogue and the pure purchase / exchange rules. Prices are
- * paid in elemental orbs of any element (taken from the largest stacks first),
+ * Marta's shop catalogue and the pure purchase rules. Prices are paid in
+ * elemental orbs of any element (taken from the largest stacks first),
  * purchases are permanent for the current run and are saved immediately.
  * Goods are deliberately simple (max HP / max mana bonuses) so the shop is
  * useful right now; the catalogue can be swapped later without touching the UI
  * or the save format.
+ *
+ * <p>Orbs are NOT converted here: the old "4 any orbs -> 1 orb of power" exchange
+ * was removed. Conversion happens only at the Orb Crucible in Bran's forge
+ * (see {@link com.learnmagic.gameplay.OrbCrafting}).
  */
 public final class ShopItems {
     public static final int RESULT_OK = 0;
     public static final int RESULT_NO_ORBS = 1;
     public static final int RESULT_LIMIT = 2;
-
-    public static final int EXCHANGE_COST = 4;
-    public static final int EXCHANGE_POWER = 1;
 
     public static final int KIND_APPLE = 0;
     public static final int KIND_BREAD = 1;
@@ -67,13 +68,6 @@ public final class ShopItems {
             run.breadsBought++;
             run.bonusMaxMana += 5;
         }
-        return RESULT_OK;
-    }
-
-    /** 4 elemental orbs (any elements) -> 1 orb of power. */
-    public static int exchange(RunState run) {
-        if (!run.spendElementOrbs(EXCHANGE_COST)) return RESULT_NO_ORBS;
-        run.powerOrbs += EXCHANGE_POWER;
         return RESULT_OK;
     }
 }

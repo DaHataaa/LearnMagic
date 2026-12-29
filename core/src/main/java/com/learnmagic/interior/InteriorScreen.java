@@ -668,6 +668,13 @@ public final class InteriorScreen extends ScreenAdapter {
                 game.switchScreen(new SigilForgeScreen(game, options, player.pos.x, player.pos.y));
                 return true;
             }
+            if ("forge_crucible".equals(hoverProp.name)) {
+                // the crucible opens the Orb Crucible: the only place where orbs are fused into other orbs
+                game.run.save();
+                game.audio.play("ui_switch", 0.6f, 1.1f);
+                game.switchScreen(new OrbCrucibleScreen(game, options, player.pos.x, player.pos.y));
+                return true;
+            }
             if ("lib_pedestal".equals(hoverProp.name)) {
                 // the glowing book opens the Book of Knowledge overlay
                 game.audio.play("ui_switch", 0.5f, 1.05f);
@@ -686,6 +693,7 @@ public final class InteriorScreen extends ScreenAdapter {
                 RunState r = game.run;
                 noticeTextOverride = game.loc.f("prop.cabinet.notice2",
                         r.elementOrbs[0], r.elementOrbs[1], r.elementOrbs[2], r.elementOrbs[3], r.powerOrbs);
+                if (r.darkOrbs > 0) noticeTextOverride += game.loc.f("prop.cabinet.dark", r.darkOrbs);
                 noticeTimer = 6.0f;
             }
             game.audio.play("ui_switch", 0.5f, 0.9f);

@@ -14,6 +14,7 @@ import com.learnmagic.data.RuneDef;
 import com.learnmagic.data.SpellDef;
 import com.learnmagic.data.SpellStage;
 import com.learnmagic.gameplay.Loadout;
+import com.learnmagic.gameplay.OrbCrafting;
 import com.learnmagic.gameplay.PlayerMods;
 import com.learnmagic.gameplay.RuneMatcher;
 import com.learnmagic.gameplay.RuneMods;
@@ -59,8 +60,10 @@ public final class SandboxWorld {
     public final Array<Orb> orbs = new Array<>();
     public RuneDrawing runeDrawing;
 
-    // --- pickup ticker: slots 0..3 = elements in data order, slot 4 = orb of power ---------------
-    public static final int PICKUP_SLOTS = 5;
+    // --- pickup ticker: slots 0..3 = elements in data order, slot 4 = orb of power, slot 5 = dark orb ---
+    public static final int PICKUP_SLOTS = 6;
+    /** Dark location only: chance that a slain enemy also drops a corrupt dark orb (rough, not balanced). */
+    public static final float DARK_DROP_CHANCE = 0.3f;
     public static final float PICKUP_HOLD = 1.5f;
     public final int[] pickupCounts = new int[PICKUP_SLOTS];
     public final float[] pickupTimers = new float[PICKUP_SLOTS];
@@ -225,9 +228,10 @@ public final class SandboxWorld {
         }
     }
 
-    /** Seconds until a collected floor orb regrows; the orb of power takes much longer. */
+    /** Seconds until a collected floor orb regrows; power and dark orbs take much longer. */
     public static final float SPOT_RESPAWN = 22f;
     public static final float POWER_SPOT_RESPAWN = 75f;
+    public static final float DARK_SPOT_RESPAWN = 90f;
 
     private void spawnSpotOrb(int index) {
         Arena.ItemSpot s = arena.itemSpots.get(index);
@@ -1228,7 +1232,13 @@ public final class SandboxWorld {
         if (rng.nextFloat() < def.powerOrbChance) {
             float a = rng.nextFloat() * MathUtils.PI2;
             float sp = 34f + rng.nextFloat() * 30f;
-            spawnOrb(e.x, e.y, "power", MathUtils.cos(a) * sp, MathUtils.sin(a) * sp);
+            spawnOrb(e.x, e.y, OrbCrafting.POWER, MathUtils.cos(a) * sp, MathUtils.sin(a) * sp);
+        }
+        // corrupt dark orbs drop only in a dark location
+        if (arena.darkZone && rng.nextFloat() < DARK_DROP_CHANCE) {
+            float a = rng.nextFloat() * MathUtils.PI2;
+            float sp = 30f + rng.nextFloat() * 30f;
+            spawnOrb(e.x, e.y, OrbCrafting.DARK, MathUtils.cos(a) * sp, MathUtils.sin(a) * sp);
         }
     }
 
@@ -1285,6 +1295,8 @@ public final class SandboxWorld {
     // =========================================================================
 
     private Orb spawnOrb(float x, float y, String kind, float vx, float vy) {
+        // hard rule: a dark orb never spawns outside a dark location, whatever asked for it
+        if (!OrbCrafting.dropsInZone(kind, arena.darkZone)) return null;
         if (orbs.size > 220) return null;
         Orb o = new Orb();
         o.x = x;
@@ -1338,14 +1350,21 @@ public final class SandboxWorld {
     private void collectOrb(Orb o) {
         if (o.spot >= 0 && o.spot < arena.itemSpots.size) {
             Arena.ItemSpot s = arena.itemSpots.get(o.spot);
-            s.timer = "power".equals(o.kind) ? POWER_SPOT_RESPAWN : SPOT_RESPAWN;
+            if (OrbCrafting.DARK.equals(o.kind)) s.timer = DARK_SPOT_RESPAWN;
+            else if (OrbCrafting.POWER.equals(o.kind)) s.timer = POWER_SPOT_RESPAWN;
+            else s.timer = SPOT_RESPAWN;
         }
         int slot;
-        if ("power".equals(o.kind)) {
+        if (OrbCrafting.POWER.equals(o.kind)) {
             run.powerOrbs++;
             slot = 4;
             audio.play("orb_power", 0.85f, 1f);
-            fx.orbPickup(o.x, o.y, Colors.VIOLET);
+            fx.orbPickup(o.x, o.y, Colors.hex(OrbCrafting.POWER_HEX));
+        } else if (OrbCrafting.DARK.equals(o.kind)) {
+            run.darkOrbs++;
+            slot = 5;
+            audio.play("orb_power", 0.8f, 0.68f);
+            fx.orbPickup(o.x, o.y, Colors.hex(OrbCrafting.DARK_HEX));
         } else {
             int idx = elementIndex(o.kind);
             if (idx >= 0 && idx < run.elementOrbs.length) run.elementOrbs[idx]++;

@@ -31,6 +31,7 @@ public final class Art implements Disposable {
     public final TextureRegion[] earthOrbFrames = new TextureRegion[4];
     public final TextureRegion[] airOrbFrames = new TextureRegion[4];
     public final TextureRegion[] powerOrbFrames = new TextureRegion[4];
+    public final TextureRegion[] darkOrbFrames = new TextureRegion[4];
 
     public final TextureRegion bolt;
     public final TextureRegion fireball;
@@ -83,7 +84,7 @@ public final class Art implements Disposable {
             "shop_counter", "shop_shelves", "shop_hearth", "shop_barrel", "shop_crates", "shop_cloth",
             "shop_cat", "shop_basket",
             "forge_hearth", "forge_anvil", "forge_runeplate", "forge_bellows", "forge_tools", "forge_quench",
-            "forge_coal", "forge_rack",
+            "forge_coal", "forge_rack", "forge_crucible",
             "lib_shelf_a", "lib_shelf_b", "lib_ladder", "lib_table", "lib_globe", "lib_scrollrack",
             "lib_pedestal", "lib_bookpile",
             "school_desk", "school_pupit", "school_board", "school_banner", "school_cabinet",
@@ -133,6 +134,7 @@ public final class Art implements Disposable {
             earthOrbFrames[i] = orbSplit[0][8 + i];
             airOrbFrames[i] = orbSplit[0][12 + i];
             powerOrbFrames[i] = orbSplit[0][16 + i];
+            darkOrbFrames[i] = orbSplit[0][20 + i];
         }
 
         bolt = single("bolt.png");
@@ -229,6 +231,7 @@ public final class Art implements Disposable {
 
     public TextureRegion orbRegion(String kind, int frame) {
         int f = Math.floorMod(frame, 4);
+        if ("dark".equals(kind)) return darkOrbFrames[f];
         if ("power".equals(kind)) return powerOrbFrames[f];
         if ("water".equals(kind)) return waterOrbFrames[f];
         if ("earth".equals(kind)) return earthOrbFrames[f];

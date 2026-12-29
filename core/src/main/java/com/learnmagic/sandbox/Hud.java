@@ -257,10 +257,12 @@ public final class Hud {
      */
     private void drawOrbPanel(SpriteBatch batch, RunState run, String selectedElementId, float time) {
         int elements = Math.min(4, data.elements.size());
+        // the dark orb is a rare resource: its cell appears in the tray once the hero owns at least one
+        boolean showDark = run.darkOrbs > 0;
         float cellW = 30f;
         float padX = 6f;
         float divGap = 9f;
-        float ow = padX + elements * cellW + divGap + cellW + padX; // 171 for 4 elements
+        float ow = padX + elements * cellW + divGap + (showDark ? 2f : 1f) * cellW + padX;
         float oh = 36f;
         float ox = W - 8f - ow;
         float oy = H - 8f - oh;
@@ -285,14 +287,23 @@ public final class Hud {
             textCentered(batch, fonts.small, "×" + count, cx + cellW * 0.5f, countTop, countCol, true);
         }
 
-        // divider + orb of power: universal, needed by every build, always fully opaque
+        // divider + special orbs: the orb of power is the LIGHT one (always shown, warm ivory-gold),
+        // the corrupted dark orb appears next to it once the hero owns at least one
         float dividerX = Math.round(ox + padX + elements * cellW + divGap * 0.5f);
         Draw.rect(batch, art.white, dividerX, oy + 5f, 1f, oh - 10f, tmp.set(0.9f, 0.72f, 0.46f, 0.18f));
         float px = ox + padX + elements * cellW + divGap;
         batch.setColor(Color.WHITE);
         batch.draw(art.orbRegion("power", frame), px + (cellW - 12f) * 0.5f, iconY, 12f, 12f);
         textCentered(batch, fonts.small, "×" + run.powerOrbs, px + cellW * 0.5f, countTop,
-                tmp.set(0.9f, 0.84f, 1f, 1f), true);
+                tmp.set(1f, 0.93f, 0.74f, 1f), true);
+        if (showDark) {
+            float dx = px + cellW;
+            batch.setColor(Color.WHITE);
+            batch.draw(art.orbRegion("dark", frame), dx + (cellW - 12f) * 0.5f, iconY, 12f, 12f);
+            textCentered(batch, fonts.small, "×" + run.darkOrbs, dx + cellW * 0.5f, countTop,
+                    tmp.set(0.84f, 0.62f, 0.95f, 1f), true);
+        }
+        batch.setColor(Color.WHITE);
     }
 
     // =========================================================================
@@ -463,9 +474,14 @@ public final class Hud {
                 texts[k] = w.loc.t(def.nameKey) + " +" + w.pickupCounts[slot];
                 Color glow = Colors.hex(def.glow);
                 cols[k] = new Color(glow.r, glow.g, glow.b, alpha);
-            } else {
+            } else if (slot == 4) {
+                // orb of power: light, warm ivory-gold token
                 texts[k] = w.loc.t("ui.orb.power") + " +" + w.pickupCounts[slot];
-                cols[k] = new Color(0.88f, 0.8f, 1f, alpha);
+                cols[k] = new Color(1f, 0.93f, 0.74f, alpha);
+            } else {
+                // dark orb: corrupted violet-magenta token
+                texts[k] = w.loc.t("ui.orb.dark") + " +" + w.pickupCounts[slot];
+                cols[k] = new Color(0.86f, 0.6f, 0.97f, alpha);
             }
             layout.setText(fonts.small, texts[k]);
             total += layout.width + (k > 0 ? sepW : 0f);

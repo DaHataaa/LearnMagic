@@ -55,11 +55,15 @@ public final class LaunchOptions {
     public boolean fakeUpdateReady;
     /** Dev: add N orbs of power on start (Core Tree sockets, screenshots). */
     public int givePower;
+    /** Dev: add N dark (corrupted) orbs on start (orb crucible / tray screenshots). */
+    public int giveDark;
+    /** Dev: the clearing is started as a DARK location (dark sky, dark-orb floor spots and drops). */
+    public boolean darkZone;
     /** Dev: training-dummy practice auto-casts spells at the dummy (screenshots). */
     public boolean trainDemo;
     /** Dev: open the Book of Knowledge overlay right away in the library (screenshots). */
     public boolean devBook;
-    /** Dev: shop screen auto-buys an apple and exchanges orbs once (screenshots). */
+    /** Dev: shop screen auto-buys an apple and a loaf of bread once (screenshots). */
     public boolean shopDemo;
     /** Dev: sub-screens (shop, sigil forge) leave back to their origin after N seconds (flow checks). */
     public float autoBackAt = -1f;

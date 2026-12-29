@@ -316,6 +316,12 @@ public final class InteriorMap {
         clickable(plate, 26f, 26f, "prop.runeplate.name", "prop.runeplate.notice");
         plate.actionKey = "act.forge";
 
+        // orb crucible (interactive): the ONLY place where orbs are fused into orbs of power / dark orbs
+        Prop crucible = prop("forge_crucible", 178f, 172f);
+        solid(crucible, 20f, 8f, -2f, false);
+        clickable(crucible, 20f, 30f, "prop.crucible.name", "prop.crucible.notice");
+        crucible.actionKey = "act.melt";
+
         // quench barrel + coal piles + hanging lamp on the left
         solidCircle(prop("forge_quench", 566f, 118f), 7f, 0f, true);
         prop("forge_coal", 566f, 236f);

@@ -91,6 +91,12 @@ public final class DesktopLauncher {
                 case "--givePower":
                     if (i + 1 < args.length) opt.givePower = Integer.parseInt(args[++i].trim());
                     break;
+                case "--giveDark":
+                    if (i + 1 < args.length) opt.giveDark = Integer.parseInt(args[++i].trim());
+                    break;
+                case "--darkZone":
+                    opt.darkZone = true;
+                    break;
                 case "--fakeUpdate":
                     if (i + 1 < args.length) opt.fakeUpdate = args[++i].trim();
                     break;

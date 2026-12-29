@@ -386,17 +386,23 @@ public final class WorldRenderer {
         batch.setColor(0.8f, 0.7f, 1f, 0.28f + 0.16f * MathUtils.sin(time * 5.2f));
         batch.draw(art.glow, portalCx - 20f, portalCy - 24f, 40f, 44f);
 
-        // orbs: pulsing halo tinted by the orb's own element (or violet for orbs of power)
+        // orbs: pulsing halo tinted by the orb's own element; the orb of power is LIGHT (warm
+        // white-gold), the dark orb is CORRUPTED (violet-magenta shimmer)
         for (Orb o : world.orbs) {
             float pulse = 0.44f + 0.12f * MathUtils.sin(time * 4.2f + o.phase);
             boolean power = "power".equals(o.kind);
+            boolean dark = "dark".equals(o.kind);
             float cr;
             float cg;
             float cb;
             if (power) {
-                cr = 0.72f;
-                cg = 0.56f;
-                cb = 1f;
+                cr = 1f;
+                cg = 0.91f;
+                cb = 0.68f;
+            } else if (dark) {
+                cr = 0.66f;
+                cg = 0.26f;
+                cb = 0.84f;
             } else {
                 int idx = world.elementIndex(o.kind);
                 Color ec = Colors.hex(world.data.elements.get(Math.max(0, idx)).color);
@@ -404,10 +410,11 @@ public final class WorldRenderer {
                 cg = ec.g;
                 cb = ec.b;
             }
-            if (power) {
+            if (power || dark) {
                 batch.setColor(cr, cg, cb, pulse + 0.08f);
                 batch.draw(art.glow, o.x - 19f, o.y - 19f, 38f, 38f);
-                batch.setColor(0.9f, 0.82f, 1f, 0.28f + 0.1f * MathUtils.sin(time * 3f + o.phase));
+                batch.setColor(dark ? 0.95f : 1f, dark ? 0.42f : 0.97f, dark ? 0.62f : 0.86f,
+                        0.28f + 0.1f * MathUtils.sin(time * 3f + o.phase));
                 batch.draw(art.glow, o.x - 11f, o.y - 11f, 22f, 22f);
             } else {
                 batch.setColor(cr, cg, cb, pulse);

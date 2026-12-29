@@ -24,6 +24,7 @@ import com.learnmagic.data.RuneDef;
 import com.learnmagic.data.SpellDef;
 import com.learnmagic.gameplay.CoreTree;
 import com.learnmagic.gameplay.Loadout;
+import com.learnmagic.gameplay.OrbCrafting;
 import com.learnmagic.gameplay.PlayerMods;
 import com.learnmagic.gameplay.RuneTree;
 import com.learnmagic.gameplay.SigilData;
@@ -73,12 +74,14 @@ public final class TreeScreen extends ScreenAdapter {
     private static final float NODE_R = 17f, ROOT_R = 19f;
     private static final float ROOT_Y = 54f, TIER_STEP = 56f;
     private static final float BTN_Y = 16f, BTN_H = 26f;
-    private static final float SIGIL_LIST_TOP = 196f, SIGIL_ROW_STEP = 29f, SIGIL_ROW_H = 26f;
+    private static final float SIGIL_LIST_TOP = 182f, SIGIL_ROW_STEP = 30f, SIGIL_ROW_H = 28f;
 
     private static final Color GOLD_HI = Colors.hex("#ffe6a0");
     private static final Color CREAM = Colors.hex("#f1e6d2");
     private static final Color RIM_LOCKED = Colors.hex("#4a4048");
-    private static final Color POWER_ORB = Colors.hex("#a98cff");
+    /** Orb of power is the LIGHT orb (pale gold), the dark orb is the corrupted violet one. */
+    private static final Color POWER_ORB = Colors.hex(OrbCrafting.POWER_HEX);
+    private static final Color DARK_ORB = Colors.hex(OrbCrafting.DARK_HEX);
     private static final Color[] GRADE_COL = {
             Colors.hex("#d0705c"), Colors.hex("#b79a7c"), Colors.hex("#d9b56a"), Colors.hex("#f0c05a"), Colors.hex("#ffe6a0")
     };
@@ -1250,7 +1253,7 @@ public final class TreeScreen extends ScreenAdapter {
         String[] ids = slotIds();
         int k = Math.max(0, Math.min(3, selectedSlot));
         String id = ids[k];
-        float cy = 247f;
+        float cy = 232f;
         text(batch, game.fonts.small, game.loc.f(k < 2 ? "slots.slotSpell" : "slots.slotRune", k + 1), px + 12f, cy,
                 tmp.set(0.88f, 0.78f, 0.58f, 0.95f), false);
         if (id != null) {
@@ -1342,9 +1345,10 @@ public final class TreeScreen extends ScreenAdapter {
         text(batch, game.fonts.title, game.loc.t(slotsTab() ? "slots.title" : def.titleKey), px + 12f, py + ph - 12f, tmp.set(1f, 0.86f, 0.56f, 1f), true);
         Draw.rect(batch, game.art.white, px + 10f, py + ph - 38f, pw - 20f, 1f, tmp.set(0.9f, 0.72f, 0.46f, 0.25f));
 
-        // wallet: orbs per element, orbs of power and forged sigils
+        // wallet: orbs per element, then the two special orbs — the LIGHT orb of power and the
+        // corrupted DARK orb (always shown here, so the player knows both exist)
         float c1 = px + 12f, c2 = px + 102f;
-        float r1 = 302f, r2 = 288f, r3 = 274f;
+        float r1 = 301f, r2 = 287f, r3 = 273f;
         Color tc = tmp.set(0.94f, 0.9f, 0.84f, 0.96f);
         for (int i = 0; i < 4; i++) {
             String id = elementId(i);
@@ -1353,11 +1357,10 @@ public final class TreeScreen extends ScreenAdapter {
             walletChip(i % 2 == 0 ? c1 : c2, i < 2 ? r1 : r2, ec, game.loc.t("element." + id) + " ×" + run.elementOrbs[i],
                     own ? tmp2.set(1f, 0.92f, 0.74f, 1f) : tc, own);
         }
-        walletChip(c1, r3, POWER_ORB, game.loc.t("tree.wallet.power") + " ×" + run.powerOrbs, tc);
-        text(batch, game.fonts.small, game.loc.f("tree.sigils.count", run.sigils.size(), SigilForms.all().length), c2, r3,
-                tmp.set(0.78f, 0.74f, 0.7f, 0.92f), false);
+        walletChip(c1, r3, POWER_ORB, game.loc.t("tree.wallet.power") + " ×" + run.powerOrbs, tmp2.set(1f, 0.95f, 0.82f, 1f));
+        walletChip(c2, r3, DARK_ORB, game.loc.t("orb.dark") + " ×" + run.darkOrbs, tmp2.set(0.88f, 0.76f, 0.96f, 0.96f));
 
-        Draw.rect(batch, game.art.white, px + 10f, 262f, pw - 20f, 1f, tmp.set(0.9f, 0.72f, 0.46f, 0.25f));
+        Draw.rect(batch, game.art.white, px + 10f, 247f, pw - 20f, 1f, tmp.set(0.9f, 0.72f, 0.46f, 0.25f));
 
         if (slotsTab()) {
             drawSlotsPanel(px);
@@ -1388,7 +1391,7 @@ public final class TreeScreen extends ScreenAdapter {
 
     private void drawSummary(float px, boolean rootFocused) {
         RunState run = game.run;
-        float cy = 248f;
+        float cy = 233f;
         if (rootFocused) {
             // hovering the root shows what the tree is about instead of the totals sheet
             text(batch, game.fonts.body, game.loc.t(def.rootNameKey), px + 12f, cy, tmp.set(1f, 0.9f, 0.66f, 1f), true);
@@ -1433,11 +1436,14 @@ public final class TreeScreen extends ScreenAdapter {
             String val = statValue(id, v);
             layout.setText(game.fonts.small, val);
             text(batch, game.fonts.small, val, px + PANEL_W - 12f - layout.width, cy, statValueColor(id, v), true);
-            cy -= 16f;
+            cy -= 15.5f;
         }
-        cy -= 2f;
+        // forged sigils count lives here (the wallet now shows the dark orb next to the orb of power)
+        text(batch, game.fonts.small, game.loc.f("tree.sigils.count", run.sigils.size(), SigilForms.all().length),
+                px + 12f, cy - 2f, tmp.set(0.8f, 0.76f, 0.7f, 0.94f), false);
+        cy -= 18f;
         if (TreeDef.total(treeSpent()) <= 0) {
-            wrapped(batch, game.fonts.tiny, game.loc.t(def.summaryHintKey), px + 12f, cy, 180f, 12f,
+            wrapped(batch, game.fonts.tiny, game.loc.t(def.summaryHintKey), px + 12f, cy, 180f, 11.5f,
                     tmp.set(0.62f, 0.59f, 0.64f, 0.9f), false);
         }
         drawResetControl(px);
@@ -1466,11 +1472,11 @@ public final class TreeScreen extends ScreenAdapter {
         RunState run = game.run;
         boolean socketOpened = n.socket && TreeDef.level(levels, n.id) >= 1;
         SigilData sig = socketOpened ? CoreTree.socketed(run, n.id) : null;
-        text(batch, game.fonts.body, game.loc.t(n.nameKey), px + 12f, 248f, tmp.set(1f, 0.93f, 0.82f, 1f), true);
+        text(batch, game.fonts.body, game.loc.t(n.nameKey), px + 12f, 233f, tmp.set(1f, 0.93f, 0.82f, 1f), true);
         Color bc = branchColors[n.branch];
         String sub = game.loc.t(def.branchNameKeys[n.branch]) + " · "
                 + (n.socket ? game.loc.t("tree.socketType") : game.loc.f("tree.level", TreeDef.level(levels, n.id), n.maxLevel));
-        text(batch, game.fonts.tiny, sub, px + 12f, 232f, tmp.set(bc.r * 0.92f, bc.g * 0.92f, bc.b * 0.92f, 0.95f), false);
+        text(batch, game.fonts.tiny, sub, px + 12f, 217f, tmp.set(bc.r * 0.92f, bc.g * 0.92f, bc.b * 0.92f, 0.95f), false);
 
         if (socketOpened) {
             if (sig != null) drawSocketCard(px, sig);
@@ -1478,7 +1484,7 @@ public final class TreeScreen extends ScreenAdapter {
             return;
         }
 
-        float cy = wrapped(batch, game.fonts.small, game.loc.t(n.descKey), px + 12f, 214f, 180f, 16f,
+        float cy = wrapped(batch, game.fonts.small, game.loc.t(n.descKey), px + 12f, 199f, 180f, 16f,
                 tmp.set(0.93f, 0.89f, 0.83f, 0.96f), false);
         if (!n.socket) {
             int lvl = TreeDef.level(levels, n.id);
@@ -1612,10 +1618,10 @@ public final class TreeScreen extends ScreenAdapter {
 
     private void drawSocketEmpty(float px, TreeDef.Node n) {
         RunState run = game.run;
-        text(batch, game.fonts.small, game.loc.t("tree.freeSigils"), px + 12f, 212f, tmp.set(0.86f, 0.76f, 0.56f, 0.95f), false);
+        text(batch, game.fonts.small, game.loc.t("tree.freeSigils"), px + 12f, 199f, tmp.set(0.86f, 0.76f, 0.56f, 0.95f), false);
         ArrayList<SigilData> free = CoreTree.freeSigils(run);
         if (free.isEmpty()) {
-            wrapped(batch, game.fonts.small, game.loc.t("tree.noFreeSigils"), px + 12f, 192f, 180f, 16f,
+            wrapped(batch, game.fonts.small, game.loc.t("tree.noFreeSigils"), px + 12f, 180f, 180f, 16f,
                     tmp.set(0.74f, 0.7f, 0.72f, 0.92f), false);
             return;
         }
@@ -1631,23 +1637,23 @@ public final class TreeScreen extends ScreenAdapter {
         Draw.rect(batch, game.art.white, r[0] + 4f, r[1] + 4f, 18f, 18f, tmp.set(0.04f, 0.035f, 0.06f, 0.95f));
         drawMiniGlyph(s.glyph, r[0] + 6f, r[1] + 6f, 14f, tmp.set(gc.r, gc.g, gc.b, 0.98f),
                 tmp2.set(Math.min(1f, gc.r + 0.22f), Math.min(1f, gc.g + 0.22f), Math.min(1f, gc.b + 0.22f), 1f));
-        text(batch, game.fonts.small, sigilName(s), r[0] + 26f, r[1] + 18f,
+        text(batch, game.fonts.small, sigilName(s), r[0] + 26f, r[1] + 25f,
                 hov ? tmp.set(1f, 0.94f, 0.78f, 1f) : tmp.set(0.93f, 0.89f, 0.83f, 0.96f), hov);
-        text(batch, game.fonts.tiny, game.loc.t("forge.grade." + s.grade()) + " · " + s.score, r[0] + 26f, r[1] + 8f,
+        text(batch, game.fonts.tiny, game.loc.t("forge.grade." + s.grade()) + " · " + s.score, r[0] + 26f, r[1] + 12f,
                 tmp.set(gc.r, gc.g, gc.b, 0.92f), false);
     }
 
     private void drawSocketCard(float px, SigilData s) {
         Color gc = GRADE_COL[Math.max(0, Math.min(4, s.grade()))];
-        // glyph plaque + name + grade sit below the sub line (top 232), stats follow underneath
-        float gx = px + 12f, gy = 180f, gs = 38f;
+        // glyph plaque + name + grade sit below the sub line (top 217), stats follow underneath
+        float gx = px + 12f, gy = 165f, gs = 38f;
         Draw.rect(batch, game.art.white, gx, gy, gs, gs, tmp.set(0.04f, 0.035f, 0.06f, 0.95f));
         Draw.frame(batch, game.art.white, gx, gy, gs, gs, 1f, tmp.set(gc.r, gc.g, gc.b, 0.55f));
         drawMiniGlyph(s.glyph, gx + 6f, gy + 6f, gs - 12f, tmp.set(gc.r, gc.g, gc.b, 0.98f),
                 tmp2.set(Math.min(1f, gc.r + 0.22f), Math.min(1f, gc.g + 0.22f), Math.min(1f, gc.b + 0.22f), 1f));
-        float cy = wrapped(batch, game.fonts.small, sigilName(s), px + 58f, 218f, 134f, 15f, tmp.set(1f, 0.93f, 0.82f, 1f), true);
+        float cy = wrapped(batch, game.fonts.small, sigilName(s), px + 58f, 203f, 134f, 15f, tmp.set(1f, 0.93f, 0.82f, 1f), true);
         text(batch, game.fonts.tiny, game.loc.t("forge.grade." + s.grade()) + " · " + s.score, px + 58f, cy, tmp.set(gc.r, gc.g, gc.b, 0.95f), false);
-        float sy = 170f;
+        float sy = 155f;
         for (int i = 0; i < SigilForms.STAT_COUNT; i++) {
             int v = s.stat(i);
             if (v == 0) continue;

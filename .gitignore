@@ -7,3 +7,4 @@ out/
 screenshots/
 /LearnMagic-*.jar
 *.part
+__pycache__/

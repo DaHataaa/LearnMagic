@@ -61,6 +61,11 @@ public final class Arena {
     public final Array<SpawnDef> packs = new Array<>();
     public final Array<ItemSpot> itemSpots = new Array<>();
 
+    /**
+     * True for the dark location: a darker violet night, dark-orb floor spots and dark-orb
+     * drops from enemies. Outside a dark location dark orbs never spawn.
+     */
+    public final boolean darkZone;
     public final float centerX;
     public final float centerY;
     public final float startX;
@@ -73,6 +78,12 @@ public final class Arena {
     private final Random rng = new Random(20260214L);
 
     public Arena() {
+        this(false);
+    }
+
+    /** @param darkZone true builds the dark location variant (dark orbs drop only there). */
+    public Arena(boolean darkZone) {
+        this.darkZone = darkZone;
         centerX = WIDTH * 0.5f;
         centerY = HEIGHT * 0.5f;
         startX = centerX;
@@ -98,9 +109,14 @@ public final class Arena {
                 lighting.addCircle(p.x, p.y + 6f, 8f);
             }
         }
-        lighting.setAmbient(0.52f, 0.52f, 0.66f);
+        if (darkZone) {
+            // dark location: a heavy violet night instead of dusk
+            lighting.setAmbient(0.27f, 0.22f, 0.38f);
+        } else {
+            lighting.setAmbient(0.52f, 0.52f, 0.66f);
+        }
         // violet portal light (the breathing pulse is added as a dynamic light every frame)
-        lighting.add(portalX, portalY + 27f, 88f, 0.62f, 0.48f, 1f, 0.55f);
+        lighting.add(portalX, portalY + 27f, 88f, 0.62f, 0.48f, 1f, darkZone ? 0.75f : 0.55f);
     }
 
     private void buildPacks() {
@@ -144,6 +160,11 @@ public final class Arena {
         addItem(centerX, centerY + 214f, "power");
         addItem(centerX - 128f, centerY - 196f, "air");
         addItem(centerX + 140f, centerY + 186f, "air");
+        if (darkZone) {
+            // dark orbs grow ONLY in the dark location (plus rare drops from its enemies)
+            addItem(centerX - 252f, centerY + 34f, "dark");
+            addItem(centerX + 252f, centerY - 34f, "dark");
+        }
     }
 
     private void addItem(float x, float y, String kind) {

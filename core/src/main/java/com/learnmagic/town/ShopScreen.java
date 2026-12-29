@@ -28,17 +28,18 @@ import com.learnmagic.interior.InteriorScreen;
 
 /**
  * Marta's shop counter ("Лавка Марты"): buy sturdy apples (+5 max HP) and
- * honey bread (+5 max mana) for elemental orbs of any element, or exchange
- * 4 elemental orbs for 1 orb of power. Purchases are permanent for the run,
- * saved immediately and applied to the hero when he next enters the clearing.
- * Opened from Marta's dialogue in the shop or on the town square.
+ * honey bread (+5 max mana) for elemental orbs of any element. Purchases are
+ * permanent for the run, saved immediately and applied to the hero when he next
+ * enters the clearing. Orbs are not exchanged here — that happens only at the
+ * Orb Crucible in Bran's forge. Opened from Marta's dialogue in the shop or on
+ * the town square.
  */
 public final class ShopScreen extends ScreenAdapter {
     private static final int VIEW_W = 640;
     private static final int VIEW_H = 360;
 
     private static final float BACK_X = 12f, BACK_Y = 326f, BACK_W = 100f, BACK_H = 24f;
-    private static final float ROW_H = 72f, ROW_BOX = 64f, ROW_Y0 = 282f;
+    private static final float ROW_H = 74f, ROW_BOX = 66f, ROW_Y0 = 286f;
 
     private final LearnMagicGame game;
     private final LaunchOptions options;
@@ -146,18 +147,16 @@ public final class ShopScreen extends ScreenAdapter {
     }
 
     private float buttonX(int row) {
-        float cw = contentW();
-        float x0 = contentX();
-        return x0 + cw - (row == ShopItems.all().length ? 104f : 92f);
+        return contentX() + contentW() - 92f;
     }
 
     private float buttonY(int row) {
         float top = ROW_Y0 - row * ROW_H;
-        return top - 48f;
+        return top - 47f;
     }
 
     private float buttonW(int row) {
-        return row == ShopItems.all().length ? 92f : 80f;
+        return 80f;
     }
 
     private void updateHover() {
@@ -166,7 +165,7 @@ public final class ShopScreen extends ScreenAdapter {
         hoverButton = false;
         float x0 = contentX();
         float cw = contentW();
-        int rows = ShopItems.all().length + 1;
+        int rows = ShopItems.all().length;
         for (int i = 0; i < rows; i++) {
             float top = ROW_Y0 - i * ROW_H;
             if (mouseX >= x0 && mouseX <= x0 + cw && mouseY <= top && mouseY >= top - ROW_BOX) {
@@ -213,15 +212,14 @@ public final class ShopScreen extends ScreenAdapter {
                 leave();
                 return;
             }
-            if (hoverButton && hoverRow >= 0) {
-                if (hoverRow < ShopItems.all().length) buyItem(ShopItems.all()[hoverRow]);
-                else exchange();
+            if (hoverButton && hoverRow >= 0 && hoverRow < ShopItems.all().length) {
+                buyItem(ShopItems.all()[hoverRow]);
             }
         }
         if (options.shopDemo && !shopDemoDone && wallTime > 0.7f) {
             shopDemoDone = true;
             buyItem(ShopItems.all()[0]);
-            exchange();
+            if (ShopItems.all().length > 1) buyItem(ShopItems.all()[1]);
         }
         if (options.autoBackAt > 0f && wallTime >= options.autoBackAt) {
             leave();
@@ -252,18 +250,6 @@ public final class ShopScreen extends ScreenAdapter {
         } else if (res == ShopItems.RESULT_LIMIT) {
             game.audio.play("ui_switch", 0.35f, 0.6f);
             setStatus(game.loc.t("shop.limit"), false);
-        } else {
-            game.audio.play("ui_switch", 0.35f, 0.55f);
-            setStatus(game.loc.t("shop.noOrbs"), false);
-        }
-    }
-
-    private void exchange() {
-        int res = ShopItems.exchange(game.run);
-        if (res == ShopItems.RESULT_OK) {
-            game.run.save();
-            game.audio.play("orb_power", 0.6f, 1.0f);
-            setStatus(game.loc.t("shop.exchange.done"), true);
         } else {
             game.audio.play("ui_switch", 0.35f, 0.55f);
             setStatus(game.loc.t("shop.noOrbs"), false);
@@ -319,23 +305,24 @@ public final class ShopScreen extends ScreenAdapter {
         drawButton(batch, BACK_X, BACK_Y, BACK_W, BACK_H, "< " + game.loc.t("forge.back"), hoverBack, false, true, 1f);
 
         // rows panel
-        int rows = ShopItems.all().length + 1;
+        int rows = ShopItems.all().length;
         Draw.rect(batch, game.art.white, x0 - 8f, ROW_Y0 - rows * ROW_H + 4f, cw + 16f, rows * ROW_H + 8f,
                 tmp.set(0.055f, 0.046f, 0.072f, 0.82f));
         Draw.frame(batch, game.art.white, x0 - 8f, ROW_Y0 - rows * ROW_H + 4f, cw + 16f, rows * ROW_H + 8f, 1f,
                 tmp.set(0.62f, 0.52f, 0.42f, 0.35f));
 
         for (int i = 0; i < ShopItems.all().length; i++) drawItemRow(batch, i, ShopItems.all()[i], x0, cw);
-        drawExchangeRow(batch, ShopItems.all().length, x0, cw);
 
-        // status / hint line
+        // status / hint line right under the goods (and a quiet reminder where orbs are fused)
+        float lineY = ROW_Y0 - rows * ROW_H - 12f;
         if (statusTimer > 0f && statusText != null) {
             float a = Math.min(1f, statusTimer / 0.4f);
-            ctext(batch, game.fonts.small, statusText, cx, 42f,
+            ctext(batch, game.fonts.small, statusText, cx, lineY,
                     statusGood ? tmp.set(0.8f, 0.93f, 0.62f, a) : tmp.set(0.96f, 0.56f, 0.46f, a), true);
         } else {
-            ctext(batch, game.fonts.small, game.loc.t("shop.hint"), cx, 42f, tmp.set(0.74f, 0.7f, 0.74f, 0.85f), true);
+            ctext(batch, game.fonts.small, game.loc.t("shop.hint"), cx, lineY, tmp.set(0.74f, 0.7f, 0.74f, 0.85f), true);
         }
+        ctext(batch, game.fonts.tiny, game.loc.t("shop.hint.orbs"), cx, lineY - 24f, tmp.set(0.62f, 0.58f, 0.64f, 0.88f), false);
 
         // particles (embers)
         batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE);
@@ -348,32 +335,38 @@ public final class ShopScreen extends ScreenAdapter {
 
     private void drawOrbSummary(SpriteBatch batch, float cx, float y) {
         RunState run = game.run;
-        String[] parts = new String[5];
-        Color[] cols = new Color[5];
+        int n = 5 + (run.darkOrbs > 0 ? 1 : 0);
+        String[] parts = new String[n];
+        Color[] cols = new Color[n];
         for (int i = 0; i < 4; i++) {
             String id = game.data.elements.get(i).id;
             parts[i] = game.loc.t("element." + id) + " ×" + run.elementOrbs[i];
             cols[i] = Colors.hex(game.data.elements.get(i).color);
         }
-        parts[4] = game.loc.t("shop.power") + " ×" + run.powerOrbs;
-        cols[4] = Colors.hex("#a98cff");
-        float gap = 18f, dot = 8f, inner = 5f;
+        parts[4] = game.loc.t("orb.power") + " ×" + run.powerOrbs;
+        cols[4] = Colors.hex(com.learnmagic.gameplay.OrbCrafting.POWER_HEX);
+        if (n > 5) {
+            parts[5] = game.loc.t("orb.dark") + " ×" + run.darkOrbs;
+            cols[5] = Colors.hex(com.learnmagic.gameplay.OrbCrafting.DARK_HEX);
+        }
+        float gap = 16f, dot = 8f, inner = 5f;
         float total = 0f;
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < n; i++) {
             layout.setText(game.fonts.small, parts[i]);
             total += dot + inner + layout.width;
-            if (i < 4) total += gap;
+            if (i < n - 1) total += gap;
         }
         float x = cx - total * 0.5f;
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < n; i++) {
             Draw.filledCircle(batch, game.art.white, x + dot * 0.5f, y - 6f, dot * 0.5f, tmp.set(0.05f, 0.04f, 0.06f, 0.95f));
             Draw.filledCircle(batch, game.art.white, x + dot * 0.5f, y - 6f, dot * 0.5f - 1.4f,
                     tmp.set(cols[i].r, cols[i].g, cols[i].b, 1f));
             Draw.rect(batch, game.art.white, x + 2f, y - 6f, 1.5f, 1.5f, tmp.set(1f, 0.97f, 0.88f, 0.85f));
             if (i == 4) {
-                Draw.rect(batch, game.art.white, x - 4f, y - 13f, 1f, 13f, tmp.set(1f, 0.9f, 0.72f, 0.25f));
+                Draw.rect(batch, game.art.white, x - gap * 0.5f - 4f, y - 13f, 1f, 14f, tmp.set(1f, 0.9f, 0.72f, 0.25f));
             }
-            text(batch, game.fonts.small, parts[i], x + dot + inner, y, tmp.set(0.92f, 0.88f, 0.82f, 0.95f), true);
+            text(batch, game.fonts.small, parts[i], x + dot + inner, y,
+                    i == 5 ? tmp.set(0.9f, 0.78f, 0.98f, 0.96f) : tmp.set(0.92f, 0.88f, 0.82f, 0.95f), true);
             layout.setText(game.fonts.small, parts[i]);
             x += dot + inner + layout.width + gap;
         }
@@ -393,11 +386,11 @@ public final class ShopScreen extends ScreenAdapter {
                 hov ? tmp.set(0.95f, 0.78f, 0.5f, 0.6f) : tmp.set(0.55f, 0.47f, 0.42f, 0.26f));
 
         // icon box
-        float bx = rx + 10f, by = top - 8f - 44f;
-        Draw.rect(batch, game.art.white, bx, by, 44f, 44f, tmp.set(0.04f, 0.034f, 0.055f, 0.92f));
-        Draw.frame(batch, game.art.white, bx, by, 44f, 44f, 1f, tmp.set(0.6f, 0.5f, 0.42f, 0.3f));
-        if (it.kind == ShopItems.KIND_APPLE) drawAppleIcon(batch, bx + 22f, by + 21f);
-        else drawBreadIcon(batch, bx + 22f, by + 22f);
+        float bx = rx + 10f, by = top - 10f - 46f;
+        Draw.rect(batch, game.art.white, bx, by, 46f, 46f, tmp.set(0.04f, 0.034f, 0.055f, 0.92f));
+        Draw.frame(batch, game.art.white, bx, by, 46f, 46f, 1f, tmp.set(0.6f, 0.5f, 0.42f, 0.3f));
+        if (it.kind == ShopItems.KIND_APPLE) drawAppleIcon(batch, bx + 23f, by + 22f);
+        else drawBreadIcon(batch, bx + 23f, by + 23f);
 
         // texts
         text(batch, game.fonts.body, game.loc.t(it.nameKey), rx + 64f, top - 15f, tmp.set(1f, 0.93f, 0.82f, 1f), true);
@@ -418,40 +411,6 @@ public final class ShopScreen extends ScreenAdapter {
         String label = maxed ? game.loc.t("shop.max") : game.loc.t("shop.buy");
         drawButton(batch, buttonX(index), buttonY(index), buttonW(index), 26f, label,
                 hov && hoverButton && !maxed, true, !maxed && afford, 0f);
-        batch.setColor(Color.WHITE);
-    }
-
-    private void drawExchangeRow(SpriteBatch batch, int index, float x0, float cw) {
-        float top = ROW_Y0 - index * ROW_H;
-        float ry = top - ROW_BOX, rx = x0, rw = cw, rh = ROW_BOX;
-        boolean hov = hoverRow == index;
-        RunState run = game.run;
-        boolean afford = run.totalOrbs() >= ShopItems.EXCHANGE_COST;
-        Draw.rect(batch, game.art.white, rx, ry, rw, rh, hov ? tmp.set(0.105f, 0.085f, 0.12f, 0.94f) : tmp.set(0.075f, 0.062f, 0.095f, 0.86f));
-        Draw.frame(batch, game.art.white, rx, ry, rw, rh, 1f,
-                hov ? tmp.set(0.95f, 0.78f, 0.5f, 0.6f) : tmp.set(0.55f, 0.47f, 0.42f, 0.26f));
-
-        float bx = rx + 10f, by = top - 8f - 44f;
-        Draw.rect(batch, game.art.white, bx, by, 44f, 44f, tmp.set(0.04f, 0.034f, 0.055f, 0.92f));
-        Draw.frame(batch, game.art.white, bx, by, 44f, 44f, 1f, tmp.set(0.6f, 0.5f, 0.42f, 0.3f));
-        // exchange icon: blue orb -> violet orb with a little arrow
-        float icy = by + 22f;
-        Draw.filledCircle(batch, game.art.white, bx + 13f, icy, 7.5f, tmp.set(0.05f, 0.04f, 0.06f, 0.95f));
-        Draw.filledCircle(batch, game.art.white, bx + 13f, icy, 6f, tmp.set(0.36f, 0.68f, 0.82f, 1f));
-        Draw.rect(batch, game.art.white, bx + 11f, icy + 1f, 2f, 2f, tmp.set(1f, 0.97f, 0.88f, 0.9f));
-        Draw.rect(batch, game.art.white, bx + 20f, icy, 4f, 1f, tmp.set(1f, 0.84f, 0.5f, 0.9f));
-        Draw.rect(batch, game.art.white, bx + 22f, icy + 1f, 1f, 1f, tmp.set(1f, 0.84f, 0.5f, 0.9f));
-        Draw.rect(batch, game.art.white, bx + 22f, icy - 1f, 1f, 1f, tmp.set(1f, 0.84f, 0.5f, 0.9f));
-        Draw.filledCircle(batch, game.art.white, bx + 32f, icy, 7.5f, tmp.set(0.05f, 0.04f, 0.06f, 0.95f));
-        Draw.filledCircle(batch, game.art.white, bx + 32f, icy, 6f, tmp.set(0.66f, 0.55f, 1f, 1f));
-        Draw.rect(batch, game.art.white, bx + 30f, icy + 1f, 2f, 2f, tmp.set(1f, 0.97f, 0.88f, 0.9f));
-
-        text(batch, game.fonts.body, game.loc.t("shop.exchange.name"), rx + 64f, top - 15f, tmp.set(1f, 0.93f, 0.82f, 1f), true);
-        text(batch, game.fonts.small, game.loc.t("shop.exchange.desc"), rx + 64f, top - 34f, tmp.set(0.82f, 0.78f, 0.74f, 0.92f), false);
-        text(batch, game.fonts.tiny, "4 → 1", rx + 64f, top - 49f, tmp.set(0.7f, 0.66f, 0.7f, 0.85f), false);
-
-        drawButton(batch, buttonX(index), buttonY(index), buttonW(index), 26f, game.loc.t("shop.exchange.btn"),
-                hov && hoverButton && afford, true, afford, 0f);
         batch.setColor(Color.WHITE);
     }
 

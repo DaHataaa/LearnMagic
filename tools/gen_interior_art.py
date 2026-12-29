@@ -952,6 +952,72 @@ def build_forge():
 # ===========================================================================
 # LIBRARY
 # ===========================================================================
+
+def build_crucible():
+    """Orb crucible for the forge: a squat iron cauldron on a stone base. The melt glows
+    pale gold on the left (light, orbs of power) and corrupted violet on the right
+    (dark orbs), hinting at both recipes of the Orb Crucible screen."""
+    w, h = 40, 36
+    im = new(w, h)
+    d = ImageDraw.Draw(im)
+    # stone pedestal base
+    d.rectangle([8, 27, 31, 35], fill=hx(OUTL))
+    d.rectangle([10, 28, 29, 34], fill=hx("#4c4654"))
+    d.line([(11, 29), (28, 29)], fill=hx("#6e6878"))
+    d.line([(12, 31), (15, 31)], fill=hx("#3a3542"))
+    d.line([(22, 32), (27, 32)], fill=hx("#3a3542"))
+    # embers glowing under the pot between the stones
+    d.rectangle([16, 30, 23, 33], fill=hx("#1a1216"))
+    d.point((18, 32), fill=hx("#e8622b"))
+    d.point((21, 31), fill=hx("#ff9a3d"))
+    d.point((20, 32), fill=hx("#ffd27a"))
+    # iron legs
+    d.rectangle([9, 24, 12, 29], fill=hx(OUTL))
+    d.rectangle([10, 25, 11, 28], fill=hx("#3c3848"))
+    d.rectangle([27, 24, 30, 29], fill=hx(OUTL))
+    d.rectangle([28, 25, 29, 28], fill=hx("#3c3848"))
+    # side handles
+    d.rectangle([2, 13, 5, 17], fill=hx(OUTL))
+    d.point((3, 15), fill=hx("#6e6878"))
+    d.point((4, 14), fill=hx("#6e6878"))
+    d.rectangle([34, 13, 37, 17], fill=hx(OUTL))
+    d.point((36, 15), fill=hx("#6e6878"))
+    d.point((35, 14), fill=hx("#6e6878"))
+    # cauldron bowl (ellipse), dark iron with a lighter belly band
+    d.ellipse([4, 9, 35, 31], fill=hx(OUTL))
+    d.ellipse([6, 11, 33, 29], fill=hx("#282432"))
+    d.arc([7, 12, 32, 28], 20, 160, fill=hx("#4a4558"))
+    d.arc([9, 15, 30, 27], 30, 150, fill=hx("#3a3546"))
+    # rivets
+    for rx in (10, 15, 20, 25, 30):
+        d.point((rx, 22), fill=hx("#5a5468"))
+    # rim
+    d.rectangle([3, 8, 36, 12], fill=hx(OUTL))
+    d.rectangle([4, 9, 35, 11], fill=hx("#5a5468"))
+    d.line([(5, 9), (34, 9)], fill=hx("#8c86a0"))
+    # molten surface: pale gold (light) on the left, corrupted violet on the right
+    d.ellipse([7, 8, 32, 14], fill=hx("#1a1216"))
+    d.ellipse([8, 9, 31, 13], fill=hx("#2a1e34"))
+    # left half: light melt
+    d.rectangle([10, 10, 17, 12], fill=hx("#ffd27a"))
+    d.rectangle([11, 9, 15, 10], fill=hx("#ffe9a8"))
+    d.rectangle([12, 11, 13, 11], fill=hx("#fff7de"))
+    # right half: corrupted melt
+    d.rectangle([22, 10, 29, 12], fill=hx("#5a2680"))
+    d.rectangle([23, 9, 27, 10], fill=hx("#a03cd0"))
+    d.rectangle([25, 11, 26, 11], fill=hx("#ff5a8a"))
+    # blend line in the middle (violet-gold)
+    d.rectangle([18, 10, 21, 12], fill=hx("#b07a8c"))
+    d.point((19, 9), fill=hx("#e8b890"))
+    # bubbles / sparks over the melt
+    for (bx, by, bc) in ((13, 7, "#fff3c9"), (16, 5, "#ffd27a"), (24, 6, "#c06ae0"), (28, 5, "#ff5a8a"), (20, 4, "#e8c8f8")):
+        d.point((bx, by), fill=hx(bc))
+    # drips on the rim
+    d.point((8, 13), fill=hx("#ffd27a"))
+    d.point((31, 13), fill=hx("#a03cd0"))
+    save(im, "forge_crucible.png")
+
+
 def book_shelf(name, seed, wall_cols):
     w, h = 46, 62
     im = new(w, h)
@@ -1821,6 +1887,7 @@ def main():
     build_hanging_lamp()
     build_shop()
     build_forge()
+    build_crucible()
     build_library()
     build_school()
     build_training()

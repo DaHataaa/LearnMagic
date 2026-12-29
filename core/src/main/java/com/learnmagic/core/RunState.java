@@ -27,6 +27,8 @@ public final class RunState {
     /** Elemental orb counts in data.elements order: fire, water, earth, air. */
     public int[] elementOrbs = new int[]{0, 0, 0, 0};
     public int powerOrbs;
+    /** Dark (corrupted) orbs: dropped only in dark locations, otherwise crafted in the orb crucible. */
+    public int darkOrbs;
     /** Chosen base element id. */
     public String elementId = "fire";
     /** Last scene: "town", "clearing" or "int_<room>". */
@@ -85,6 +87,7 @@ public final class RunState {
         if (r.elementOrbs == null || r.elementOrbs.length < 4) r.elementOrbs = new int[]{0, 0, 0, 0};
         for (int i = 0; i < r.elementOrbs.length; i++) r.elementOrbs[i] = Math.max(0, r.elementOrbs[i]);
         r.powerOrbs = Math.max(0, r.powerOrbs);
+        r.darkOrbs = Math.max(0, r.darkOrbs);
         if (r.elementId == null) r.elementId = "fire";
         if (r.savedAt == null) r.savedAt = "town";
         if (r.sigils == null) r.sigils = new ArrayList<>();
@@ -219,5 +222,6 @@ public final class RunState {
     public void clearOrbs() {
         for (int i = 0; i < elementOrbs.length; i++) elementOrbs[i] = 0;
         powerOrbs = 0;
+        darkOrbs = 0;
     }
 }
