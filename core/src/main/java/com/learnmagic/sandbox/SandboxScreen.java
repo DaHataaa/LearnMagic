@@ -397,6 +397,8 @@ public final class SandboxScreen extends ScreenAdapter {
             windowedHeight = size[1];
             g.setFullscreenMode(mode);
         }
+        // the chosen mode is remembered for the next launch (settings.json), like in the main menu
+        game.rememberFullscreen(g.isFullscreen());
     }
 
     /** Clean 16:9 windowed size for the current monitor, used when leaving fullscreen. */

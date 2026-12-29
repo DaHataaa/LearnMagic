@@ -2,7 +2,8 @@ package com.learnmagic.core;
 
 /** Command-line switches used by DesktopLauncher (mostly for dev screenshots). */
 public final class LaunchOptions {
-    public String lang = "ru";
+    /** Starting language from the dev flag --lang; null = not given (the saved setting or the default "ru" wins). */
+    public String lang;
     /** Drive the hero automatically: useful for automated visual checks. */
     public boolean demo;
     /** Dev: with --demo keep the current save (fight with the built loadout; the run is still not saved). */

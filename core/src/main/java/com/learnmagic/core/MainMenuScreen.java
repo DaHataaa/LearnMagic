@@ -357,7 +357,7 @@ public final class MainMenuScreen extends ScreenAdapter {
         }
         if (selected != prev) game.audio.play("ui_switch", 0.22f, 1.08f);
         boolean activate = Gdx.input.isKeyJustPressed(Input.Keys.ENTER) || Gdx.input.isKeyJustPressed(Input.Keys.SPACE);
-        if (clicked && hoverEntry >= 0) {
+        if (clicked && hoverEntry >= 0 && entryEnabled(hoverEntry)) {
             selected = hoverEntry;
             activate = true;
         }

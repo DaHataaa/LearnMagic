@@ -515,7 +515,7 @@
   "slots.held": "picked",
   "slots.note": "Mentors teach spells and runes; orbs can be invested in the trees at any time. Pick a slot, then a spell or rune from the list — they go to slots 1–2 and 3–4.",
   "slots.toast.set": "Slot {0}: {1}",
-  "update.demoNotes": "Main menu: continue your run, new game, settings, updates and quit.\nSettings: language, volume, screen shake and fullscreen — kept between launches.\nPress M in the pause menu to return to the main menu.",
+  "update.demoNotes": "Fixes and polish: the game starts in the language chosen in Settings, interior NPCs can be talked to across desks and counters, the \"Learned\" notice after lessons is shown in full, the dialogue page counter sits inside the panel, and a fresh run is guided to the rune circle before the ritual.\\nIn-game updates: the Updates button in the main menu checks, downloads and restarts into the new version.",
   "ui.orb.dark": "Dark",
   "orb.power": "Power",
   "orb.dark": "Dark",
@@ -654,5 +654,11 @@
   "settings.fullscreen": "Fullscreen",
   "settings.on": "on",
   "settings.off": "off",
-  "pause.menu": "M — main menu"
+  "pause.menu": "M — main menu",
+  "dlg.director.ritual.1": "First comes the ritual of the element. Step up to the rune circle in the middle of the school hall: it will answer your choice and awaken your first spell.",
+  "dlg.director.ritual.2": "Without an element of your own you cannot cast anything, and the clearing is no place to go unarmed. Go on, I will wait.",
+  "notice.ritual.first": "First perform the ritual of the element at the school: without an element of your own you are unarmed in the clearing.",
+  "notice.ritual.training": "First choose your element at the rune circle in the school — then you can practise.",
+  "dlg.journal.noquests.ritual": "No active quests. First perform the ritual of the element at the rune circle in the school.",
+  "update.idle": "Updates have not been checked yet"
 }

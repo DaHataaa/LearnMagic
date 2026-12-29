@@ -443,8 +443,6 @@ public final class InteriorMap {
         addNpcRegion(art.npcDirector, 352f, 240f, "director", "npc.director.name");
         // the dark mentor: a hooded figure by the stairs to the dark upper floor (dark magic lessons)
         addNpcRegion(art.interior("npc_dark"), 150f, 264f, "dark", "npc.dark.name");
-        // the dark mentor: a hooded figure by the stairs to the dark upper floor (dark magic lessons)
-        addNpcRegion(art.interior("npc_dark"), 150f, 264f, "dark", "npc.dark.name");
         Light2D deskCandle = lamp(362f, 236f, 52f, 0.58f, 1.2f);
         deskCandle.castShadows = false;
         // more life: plants in the corners, Sylas's coat on a rack, a mail sack and a crate by the board, broom

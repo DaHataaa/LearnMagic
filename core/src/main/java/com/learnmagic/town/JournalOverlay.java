@@ -96,7 +96,9 @@ public final class JournalOverlay {
             cy -= 7f;
         }
         if (!any) {
-            cy = wrapped(batch, game.fonts.small, game.loc.t("dlg.journal.noquests"), x + 4f, cy, colW - 4f, LINE_SMALL,
+            // a brand-new run starts with the ritual of the element, so the journal points to the rune circle first
+            String empty = game.loc.t(run.elementChosen ? "dlg.journal.noquests" : "dlg.journal.noquests.ritual");
+            cy = wrapped(batch, game.fonts.small, empty, x + 4f, cy, colW - 4f, LINE_SMALL,
                     tmp.set(0.72f, 0.68f, 0.7f, 0.88f), false);
         }
 

@@ -746,6 +746,8 @@ public final class OrbCrucibleScreen extends ScreenAdapter {
             windowedHeight = size[1];
             g.setFullscreenMode(mode);
         }
+        // the chosen mode is remembered for the next launch (settings.json), like in the main menu
+        game.rememberFullscreen(g.isFullscreen());
     }
 
     private void ensureCleanWindowedSize() {

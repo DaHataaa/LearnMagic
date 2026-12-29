@@ -183,8 +183,14 @@ public final class DialogueBox {
         mode = PAGES;
     }
 
-    /** Reward / status notice produced by the last chosen action (consumed once). */
+    /** True while the pages of a chosen topic are still being read (an action's notice has to wait). */
+    private boolean readingPages() {
+        return mode == PAGES && pagesFromMenu;
+    }
+
+    /** Reward / status notice produced by the last chosen action (consumed once after its pages are read). */
     public String[] pollNotice() {
+        if (readingPages()) return null;
         String[] n = pendingNotice;
         pendingNotice = null;
         return n;
@@ -192,8 +198,9 @@ public final class DialogueBox {
 
     private String pendingNoticeText;
 
-    /** Already-localized body of the last notice (consumed once), or null to use the text key. */
+    /** Already-localized body of the last notice (consumed once after its pages are read), or null. */
     public String pollNoticeText() {
+        if (readingPages()) return null;
         String s = pendingNoticeText;
         pendingNoticeText = null;
         return s;
@@ -264,7 +271,8 @@ public final class DialogueBox {
                 wrapped.addAll(wrapTmp);
             }
         }
-        lh = 12f + 24f + wrapped.size() * 18f + 16f;
+        // the bottom band is reserved for the page counter and the blinking "next" marker
+        lh = 12f + 24f + wrapped.size() * 18f + 20f;
         ly = PANEL_Y;
     }
 
@@ -322,7 +330,7 @@ public final class DialogueBox {
                 Draw.rect(batch, white, rx + 5f, ry + rh * 0.5f - 1.5f, 4f, 4f, tmp.set(1f, 0.82f, 0.46f, 0.95f));
             }
             if (!leave) {
-                text(batch, game.fonts.small, (i + 1) + ".", rx + 13f, ry + rh - 6f,
+                text(batch, game.fonts.small, (i + 1) + ".", rx + 18f, ry + rh - 6f,
                         hov ? tmp.set(1f, 0.86f, 0.56f, 0.95f) : tmp.set(0.62f, 0.58f, 0.62f, 0.9f), false);
             }
             Color tc = leave
@@ -330,7 +338,7 @@ public final class DialogueBox {
                     : (hov ? tmp.set(1f, 0.94f, 0.78f, 1f) : tmp.set(0.93f, 0.89f, 0.83f, 0.96f));
             DialogueBox.Option opt = leave ? null : options.get(i);
         String rowTitle = leave ? game.loc.t("dlg.leave") : (opt.title != null ? opt.title : game.loc.t(opt.titleKey));
-        text(batch, game.fonts.body, rowTitle, rx + 30f, ry + rh - 4f,
+        text(batch, game.fonts.body, rowTitle, rx + 36f, ry + rh - 4f,
                     tc, true);
         }
     }
@@ -350,11 +358,11 @@ public final class DialogueBox {
         int curPage = pageStart / LINES_PER_PAGE + 1;
         String ind = curPage + " / " + totalPages;
         measure.setText(game.fonts.tiny, ind);
-        text(batch, game.fonts.tiny, ind, lx + lw - 36f - measure.width, ly + 8f, tmp.set(0.7f, 0.66f, 0.62f, 0.85f), false);
+        text(batch, game.fonts.tiny, ind, lx + lw - 36f - measure.width, ly + 22f, tmp.set(0.7f, 0.66f, 0.62f, 0.85f), false);
         // blinking "next" marker
         float blink = 0.55f + 0.45f * MathUtils.sin(wallTime * 6f);
         int ax = Math.round(lx + lw - 20f);
-        int ay = Math.round(ly + 11f) + (((int) (wallTime * 3f)) & 1);
+        int ay = Math.round(ly + 18f) + (((int) (wallTime * 3f)) & 1);
         Draw.rect(batch, white, ax - 1, ay + 2, 3f, 1f, tmp.set(1f, 0.82f, 0.46f, blink));
         Draw.rect(batch, white, ax, ay + 1, 1f, 1f, tmp.set(1f, 0.82f, 0.46f, blink));
     }

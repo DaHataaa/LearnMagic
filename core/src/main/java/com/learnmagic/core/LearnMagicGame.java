@@ -53,8 +53,7 @@ public final class LearnMagicGame extends Game {
         // preferences live apart from the run: language, master volume, screen shake, fullscreen
         settings = Settings.loadOrNew();
         loc = new Loc();
-        if (loc.hasLang(options.lang)) loc.setLang(options.lang);
-        else if (settings.hasLanguage()) loc.setLang(settings.languageCode());
+        loc.setLang(initialLanguage(options.lang, settings));
         data = GameData.load();
         art = new Art();
         fonts = new Fonts();
@@ -181,6 +180,23 @@ public final class LearnMagicGame extends Game {
                 + data.enemies.size() + " enemies");
     }
 
+    /**
+     * Language of a fresh start: an explicit dev flag --lang wins, then the language saved in the
+     * settings (chosen in the settings menu or with F1), then the default Russian.
+     */
+    public static String initialLanguage(String cliLang, Settings settings) {
+        if (cliLang != null && ("ru".equals(cliLang) || "en".equals(cliLang))) return cliLang;
+        if (settings != null && settings.hasLanguage()) return settings.languageCode();
+        return "ru";
+    }
+
+    /** Remembers the fullscreen preference after an F11 / Alt+Enter toggle so the next launch keeps it. */
+    public void rememberFullscreen(boolean on) {
+        if (settings == null || settings.fullscreen == on) return;
+        settings.fullscreen = on;
+        settings.save();
+    }
+
     /** Toggles RU/EN and remembers the choice in the settings file. */
     public void toggleLanguage() {
         loc.toggle();
@@ -213,6 +229,13 @@ public final class LearnMagicGame extends Game {
     /** Opens the screen that matches the run's last scene ("Continue" / "New game" in the main menu). */
     public void openRunScene() {
         String saved = run.savedAt == null ? "town" : run.savedAt;
+        boolean clearingSaved = "clearing".equals(saved) || "clearing_dark".equals(saved);
+        if (clearingSaved && !run.elementChosen) {
+            // saves from before the ritual of the element that were left in the clearing: wake the fire
+            // bolt right away (the same migration the dev/demo start does), otherwise the hero is unarmed
+            com.learnmagic.gameplay.Teaching.chooseElement(run, data, "fire");
+            run.save();
+        }
         if (saved.startsWith("int_") && InteriorMap.isInterior(saved.substring(4))) {
             switchScreen(new InteriorScreen(this, options, saved.substring(4)));
         } else if (InteriorMap.isInterior(saved)) {
@@ -262,7 +285,8 @@ public final class LearnMagicGame extends Game {
             current.hide();
             current.dispose();
         }
-        if (run != null && !options.demo) run.save();
+        // quitting from the main menu must not create a phantom save for a run that was never started
+        if (run != null && !options.demo && !(current instanceof MainMenuScreen)) run.save();
         if (audio != null) audio.dispose();
         if (art != null) art.dispose();
         if (fonts != null) fonts.dispose();

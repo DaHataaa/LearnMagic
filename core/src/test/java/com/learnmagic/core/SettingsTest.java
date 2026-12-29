@@ -109,6 +109,26 @@ class SettingsTest {
     }
 
     @Test
+    void savedLanguageIsUsedOnTheNextLaunchUnlessTheDevFlagOverridesIt() {
+        // no --lang flag, nothing saved: the game default is Russian
+        assertEquals("ru", LearnMagicGame.initialLanguage(null, new Settings()));
+        // a language saved in the settings menu (or picked with F1) survives the restart
+        Settings en = new Settings();
+        en.lang = "en";
+        assertEquals("en", LearnMagicGame.initialLanguage(null, en));
+        Settings ru = new Settings();
+        ru.lang = "ru";
+        assertEquals("ru", LearnMagicGame.initialLanguage(null, ru));
+        // the dev flag --lang overrides the saved setting; an unknown flag value is ignored
+        assertEquals("ru", LearnMagicGame.initialLanguage("ru", en));
+        assertEquals("en", LearnMagicGame.initialLanguage("en", ru));
+        assertEquals("en", LearnMagicGame.initialLanguage("de", en));
+        assertEquals("ru", LearnMagicGame.initialLanguage("de", new Settings()));
+        // broken / missing settings never break the start
+        assertEquals("ru", LearnMagicGame.initialLanguage(null, null));
+    }
+
+    @Test
     void menuSettingsAndPauseTextsExistInBothLanguages() {
         String[] fixed = {
                 "menu.tagline", "menu.continue", "menu.new", "menu.settings", "menu.updates", "menu.quit",

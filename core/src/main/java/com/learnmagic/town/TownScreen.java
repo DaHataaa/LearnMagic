@@ -106,6 +106,9 @@ public final class TownScreen extends ScreenAdapter {
     private boolean cursorHidden;
     private String noticeSpeakerKey;
     private String noticeTextKey;
+    /** Already-localized body of the current notice (e.g. "Выучено: ..."), or null to use the key. */
+    private String noticeTextOverride;
+    private final java.util.ArrayList<String> noticeLines = new java.util.ArrayList<>();
     private float noticeTimer;
 
     private TownMap.Building hoverBuilding;
@@ -242,7 +245,8 @@ public final class TownScreen extends ScreenAdapter {
             updatePlayer(dt);
             if (updateDialog(dt)) return; // opened the shop
             handleDialogueKeys();
-            updateNotice(dt);
+            // the notice timer waits for the conversation to end: "Выучено: ..." stays on screen for its full time
+            if (!dialogue.isOpen()) updateNotice(dt);
             updateCamera(dt);
             updateMouseCoords();
             if (handleMouse()) {
@@ -286,9 +290,11 @@ public final class TownScreen extends ScreenAdapter {
                     return;
                 }
                 if (Gdx.input.isKeyJustPressed(Input.Keys.M)) {
-                    // back to the main menu: the town square is saved as the last place
-                    game.run.savedAt = "town";
-                    game.run.save();
+                    // back to the main menu: the town square is saved as the last place (demo runs never save)
+                    if (!options.demo) {
+                        game.run.savedAt = "town";
+                        game.run.save();
+                    }
                     game.audio.play("ui_switch", 0.5f, 1.0f);
                     game.switchScreen(new MainMenuScreen(game, options));
                     return;
@@ -428,6 +434,7 @@ public final class TownScreen extends ScreenAdapter {
     private void openDialog(TownMap.Npc n) {
         dialogue.open(game, n.dialogueId, n.nameKey, n.x, n.y);
         noticeTimer = 0f;
+        noticeTextOverride = null;
         game.audio.play("ui_switch", 0.5f, 1.05f);
     }
 
@@ -442,9 +449,11 @@ public final class TownScreen extends ScreenAdapter {
     private boolean updateDialog(float dt) {
         dialogue.update(dt, player.pos.x, player.pos.y);
         String[] n = dialogue.pollNotice();
+        String literal = dialogue.pollNoticeText();
         if (n != null) {
             noticeSpeakerKey = n[0];
             noticeTextKey = n[1];
+            noticeTextOverride = literal;
             noticeTimer = 5.0f;
         }
         String scr = dialogue.pollScreen();
@@ -594,6 +603,7 @@ public final class TownScreen extends ScreenAdapter {
             }
             noticeSpeakerKey = hoverBuilding.nameKey;
             noticeTextKey = hoverBuilding.noticeKey;
+            noticeTextOverride = null;
             noticeTimer = 4.5f;
             game.audio.play("ui_switch", 0.5f, 0.9f);
             return false;
@@ -605,6 +615,15 @@ public final class TownScreen extends ScreenAdapter {
     }
 
     private void travelToClearing() {
+        if (!game.run.elementChosen) {
+            // a run starts with the ritual of the element: no spells yet, so the clearing stays closed
+            noticeSpeakerKey = "prop.runering.name";
+            noticeTextKey = "notice.ritual.first";
+            noticeTextOverride = null;
+            noticeTimer = 5f;
+            game.audio.play("ui_switch", 0.3f, 0.55f);
+            return;
+        }
         game.run.savedAt = "clearing";
         game.run.save();
         game.audio.play("ui_switch", 0.8f, 1.25f);
@@ -616,6 +635,12 @@ public final class TownScreen extends ScreenAdapter {
         portalCooldown = Math.max(0f, portalCooldown - dt);
         if (portalCooldown > 0f) return false;
         if (!map.inPortal(player.pos.x, player.pos.y)) return false;
+        if (!game.run.elementChosen) {
+            // standing in the arch before the ritual: show the hint once, do not spam it every frame
+            portalCooldown = 2.5f;
+            if (noticeTimer <= 0f) travelToClearing();
+            return false;
+        }
         travelToClearing();
         return true;
     }
@@ -999,15 +1024,43 @@ public final class TownScreen extends ScreenAdapter {
     private void drawNotice(SpriteBatch batch) {
         float W = viewWidth;
         float bw = Math.min(620f, W - 40f);
-        float bh = 68f;
         float bx = Math.round(W * 0.5f - bw * 0.5f);
-        float by = 12f;
         float a = Math.min(1f, noticeTimer / 0.35f);
+        String body = noticeTextOverride != null ? noticeTextOverride : game.loc.t(noticeTextKey);
+        wrapNotice(game.fonts.small, body, bw - 36f);
+        int lines = Math.min(3, Math.max(1, noticeLines.size()));
+        float bh = 46f + lines * 17f;
+        float by = 12f;
         Draw.rect(batch, game.art.white, bx, by, bw, bh, tmp.set(0.055f, 0.045f, 0.075f, 0.86f * a));
         Draw.frame(batch, game.art.white, bx, by, bw, bh, 1f, tmp.set(0.9f, 0.72f, 0.46f, 0.45f * a));
         text(batch, game.fonts.body, game.loc.t(noticeSpeakerKey), bx + 18f, by + bh - 12f, tmp.set(1f, 0.84f, 0.52f, a), true);
-        text(batch, game.fonts.small, game.loc.t(noticeTextKey), bx + 18f, by + bh - 42f, tmp.set(0.96f, 0.91f, 0.84f, 0.95f * a), true);
+        float ly = by + bh - 42f;
+        for (int i = 0; i < lines; i++) {
+            text(batch, game.fonts.small, noticeLines.get(i), bx + 18f, ly, tmp.set(0.96f, 0.91f, 0.84f, 0.95f * a), true);
+            ly -= 17f;
+        }
         batch.setColor(Color.WHITE);
+    }
+
+    /** Greedy word-wrap for notices (long texts wrap inside the panel). */
+    private void wrapNotice(BitmapFont font, String s, float maxW) {
+        noticeLines.clear();
+        if (s == null || s.isEmpty()) return;
+        String[] words = s.split(" ");
+        StringBuilder cur = new StringBuilder();
+        for (String w : words) {
+            String cand = cur.length() == 0 ? w : cur + " " + w;
+            layout.setText(font, cand);
+            if (layout.width <= maxW || cur.length() == 0) {
+                cur.setLength(0);
+                cur.append(cand);
+            } else {
+                noticeLines.add(cur.toString());
+                cur.setLength(0);
+                cur.append(w);
+            }
+        }
+        if (cur.length() > 0) noticeLines.add(cur.toString());
     }
 
     private void drawTooltip(SpriteBatch batch) {
@@ -1160,6 +1213,8 @@ public final class TownScreen extends ScreenAdapter {
             windowedHeight = size[1];
             g.setFullscreenMode(mode);
         }
+        // the chosen mode is remembered for the next launch (settings.json), like in the main menu
+        game.rememberFullscreen(g.isFullscreen());
     }
 
     private void ensureCleanWindowedSize() {

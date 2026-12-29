@@ -48,6 +48,21 @@ public final class TownDialogues {
     // Topics
     // =========================================================================
 
+    /** What the director's first topic ("What should I do?") does in the current run state. */
+    public static final int DIR_TASK_RITUAL = 0, DIR_TASK_ACCEPT = 1, DIR_TASK_NONE = 2;
+
+    /**
+     * The very first step of every run is the ritual of the element, so before it the director
+     * only reminds the hero about the rune circle and never hands out the first quest (the hero
+     * would go to the clearing without a single spell). Once the element is chosen and the quest
+     * is neither active nor done, the topic offers the first steps quest.
+     */
+    public static int directorTaskKind(RunState run) {
+        if (run == null || !run.elementChosen) return DIR_TASK_RITUAL;
+        if (Quests.isActive(run, Quests.FIRST_STEPS) || Quests.isDone(run, Quests.FIRST_STEPS)) return DIR_TASK_NONE;
+        return DIR_TASK_ACCEPT;
+    }
+
     public static ArrayList<DialogueBox.Option> options(LearnMagicGame game, String npcId) {
         ArrayList<DialogueBox.Option> list = new ArrayList<>();
         RunState run = game.run;
@@ -57,7 +72,11 @@ public final class TownDialogues {
                 Quests.Def q = Quests.def(Quests.FIRST_STEPS);
                 boolean active = Quests.isActive(run, Quests.FIRST_STEPS);
                 boolean done = Quests.isDone(run, Quests.FIRST_STEPS);
-                if (!active && !done) {
+                int taskKind = directorTaskKind(run);
+                if (taskKind == DIR_TASK_RITUAL) {
+                    // the very first step of every run is the ritual of the element: no tasks before it
+                    list.add(opt(loc, "dlg.director.task.t", "dlg.director.ritual", null));
+                } else if (taskKind == DIR_TASK_ACCEPT) {
                     list.add(opt(loc, "dlg.director.task.t", "dlg.director.task", "accept_first"));
                 } else if (active) {
                     if (Quests.readyToReport(run, q)) {
@@ -236,6 +255,7 @@ public final class TownDialogues {
         }
         switch (action) {
             case "accept_first": {
+                if (directorTaskKind(run) != DIR_TASK_ACCEPT) return null;
                 Quests.start(run, Quests.FIRST_STEPS);
                 game.audio.play("ui_switch", 0.55f, 1.18f);
                 return null;

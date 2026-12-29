@@ -318,7 +318,8 @@ public final class InteriorScreen extends ScreenAdapter {
             } else {
                 if (updateDialog(dt)) return; // opened the shop
                 handleDialogueKeys();
-                updateNotice(dt);
+                // the notice timer waits for the conversation to end: "Выучено: ..." stays on screen for its full time
+                if (!dialogue.isOpen()) updateNotice(dt);
                 if (handleMouse()) return; // exit / forge already switched the screen
                 if (updateExit(dt)) return; // screen already switched and old screen disposed
             }
@@ -353,9 +354,11 @@ public final class InteriorScreen extends ScreenAdapter {
                     return;
                 }
                 if (Gdx.input.isKeyJustPressed(Input.Keys.M)) {
-                    // back to the main menu: the room is saved as the last place
-                    game.run.savedAt = "int_" + map.id;
-                    game.run.save();
+                    // back to the main menu: the room is saved as the last place (demo runs never save)
+                    if (!options.demo) {
+                        game.run.savedAt = "int_" + map.id;
+                        game.run.save();
+                    }
                     game.audio.play("ui_switch", 0.5f, 1.0f);
                     game.switchScreen(new MainMenuScreen(game, options));
                     return;
@@ -570,8 +573,13 @@ public final class InteriorScreen extends ScreenAdapter {
     }
 
     // ---- proximity rules -------------------------------------------------------
+    /**
+     * Talk range from the hero to an interior NPC. NPCs often stand behind a desk, counter or
+     * anvil (the director's desk is 36 px deep together with the hero radius, Marta's counter
+     * even deeper), so the circle has to reach across the furniture from the guest side.
+     */
     private boolean nearNpc(InteriorMap.Npc n) {
-        return map.dist(player.pos.x, player.pos.y, n.x, n.y) <= 36f;
+        return map.dist(player.pos.x, player.pos.y, n.x, n.y) <= 60f;
     }
 
     private boolean nearProp(InteriorMap.Prop p) {
@@ -1366,6 +1374,16 @@ public final class InteriorScreen extends ScreenAdapter {
     }
 
     private void startTraining() {
+        if (!game.run.elementChosen) {
+            // before the ritual the hero knows no spells at all: send him to the rune circle first
+            training = false;
+            noticeSpeakerKey = "prop.runering.name";
+            noticeTextKey = "notice.ritual.training";
+            noticeTextOverride = null;
+            noticeTimer = 5.0f;
+            game.audio.play("ui_switch", 0.3f, 0.55f);
+            return;
+        }
         training = true;
         noticeTimer = 0f;
         noticeSpeakerKey = null;
@@ -1758,6 +1776,8 @@ public final class InteriorScreen extends ScreenAdapter {
             windowedHeight = size[1];
             g.setFullscreenMode(mode);
         }
+        // the chosen mode is remembered for the next launch (settings.json), like in the main menu
+        game.rememberFullscreen(g.isFullscreen());
     }
 
     private void ensureCleanWindowedSize() {
