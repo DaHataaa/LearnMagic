@@ -56,13 +56,13 @@ public final class SigilForgeScreen extends ScreenAdapter {
     private static final float GLYPH_SIZE = 146f;
     private static final float START_RADIUS = 24f;
     private static final float CARD_X = 16f;
-    private static final float CARD_W = 156f;
-    private static final float CARD_H = 54f;
-    private static final float CARD_Y0 = 230f;
-    private static final float CARD_STEP = 60f;
+    private static final float CARD_W = 168f;
+    private static final float CARD_H = 58f;
+    private static final float CARD_Y0 = 222f;
+    private static final float CARD_STEP = 63f;
     private static final float BACK_X = 12f, BACK_Y = 326f, BACK_W = 100f, BACK_H = 24f;
-    private static final float PANEL_W = 162f, PANEL_Y0 = 36f, PANEL_H = 260f;
-    private static final float ENTRY_H = 78f;
+    private static final float PANEL_W = 170f, PANEL_Y0 = 10f, PANEL_H = 296f;
+    private static final float ENTRY_H = 89f;
 
     private static final Color[] GRADE_COL = {
             Colors.hex("#d0705c"), Colors.hex("#b79a7c"), Colors.hex("#d9b56a"),
@@ -77,12 +77,15 @@ public final class SigilForgeScreen extends ScreenAdapter {
     private final SpriteBatch batch;
     private final Fx fx;
     private final GlyphLayout layout = new GlyphLayout();
+    private final ArrayList<String> wrapTmp = new ArrayList<>();
     private final Color tmp = new Color();
     private final Color tmp2 = new Color();
     private final Random rng = new Random(0xF0A6E);
 
     private float viewWidth = VIEW_W;
     private float wallTime;
+    /** Set by leave(): the screen was switched and disposed, the current render() must stop at once. */
+    private boolean left;
     private int state = STATE_IDLE;
     private int selected = 0;
     private final ArrayList<float[]> points = new ArrayList<>();
@@ -231,6 +234,7 @@ public final class SigilForgeScreen extends ScreenAdapter {
             return;
         }
         handleInput(dt);
+        if (left) return; // leave() switched screens and disposed this instance
         updateAmbient(dt);
         fx.update(dt);
         renderFrame();
@@ -375,6 +379,8 @@ public final class SigilForgeScreen extends ScreenAdapter {
     }
 
     private void leave() {
+        if (left) return;
+        left = true;
         game.run.save();
         game.switchScreen(new InteriorScreen(game, options, "forge", returnX, returnY));
     }
@@ -543,9 +549,9 @@ public final class SigilForgeScreen extends ScreenAdapter {
         batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
 
         // --- header
-        ctext(batch, game.fonts.title, game.loc.t("forge.title"), cx, 334f, tmp.set(1f, 0.86f, 0.56f, 1f), true);
+        ctext(batch, game.fonts.title, game.loc.t("forge.title"), cx, 338f, tmp.set(1f, 0.86f, 0.56f, 1f), true);
         String sub = game.loc.t("sigil.form." + f.id) + "  ·  " + game.loc.f("forge.difficulty", f.difficulty);
-        ctext(batch, game.fonts.small, sub, cx, 314f, tmp.set(0.82f, 0.78f, 0.88f, 0.9f), true);
+        ctext(batch, game.fonts.small, sub, cx, 311f, tmp.set(0.82f, 0.78f, 0.88f, 0.9f), true);
 
         // back button
         drawButton(batch, BACK_X, BACK_Y, BACK_W, BACK_H, "< " + game.loc.t("forge.back"), hoverBack, false);
@@ -613,7 +619,7 @@ public final class SigilForgeScreen extends ScreenAdapter {
         Draw.frame(batch, game.art.white, x, y, CARD_W, CARD_H, sel ? 2f : 1f, border);
 
         // mini glyph preview
-        float bx = x + 7f, by = y + 7f, bs = 40f;
+        float bx = x + 8f, by = y + 9f, bs = 40f;
         Draw.rect(batch, game.art.white, bx, by, bs, bs, tmp.set(0.04f, 0.035f, 0.06f, 0.9f));
         SigilData sd = sigilOf(f.id);
         if (forged && sd != null) {
@@ -628,20 +634,20 @@ public final class SigilForgeScreen extends ScreenAdapter {
             }
         }
         // text
-        text(batch, game.fonts.body, game.loc.t("sigil.form." + f.id), x + 53f, y + CARD_H - 15f,
+        text(batch, game.fonts.body, game.loc.t("sigil.form." + f.id), x + 56f, y + CARD_H - 16f,
                 forged ? tmp.set(0.8f, 0.76f, 0.72f, 0.95f) : tmp.set(1f, 0.93f, 0.82f, 1f), false);
         // difficulty diamonds
         for (int d = 0; d < 3; d++) {
             boolean on = d < f.difficulty;
-            Draw.rect(batch, game.art.white, x + 53f + d * 7f, y + 24f, 4f, 4f,
+            Draw.rect(batch, game.art.white, x + 57f + d * 8f, y + 22f, 5f, 5f,
                     on ? tmp.set(1f, 0.78f, 0.42f, 0.95f) : tmp.set(0.35f, 0.32f, 0.4f, 0.9f));
         }
         if (forged && sd != null) {
-            text(batch, game.fonts.tiny, game.loc.t("forge.grade." + sd.grade()), x + 80f, y + 28f,
+            text(batch, game.fonts.tiny, game.loc.t("forge.grade." + sd.grade()), x + 86f, y + 29f,
                     tmp.set(GRADE_COL[sd.grade()].r, GRADE_COL[sd.grade()].g, GRADE_COL[sd.grade()].b, 0.95f), false);
-            text(batch, game.fonts.tiny, game.loc.t("forge.done"), x + 53f, y + 9f, tmp.set(0.7f, 0.66f, 0.62f, 0.85f), false);
+            text(batch, game.fonts.tiny, game.loc.t("forge.done"), x + 57f, y + 11f, tmp.set(0.7f, 0.66f, 0.62f, 0.85f), false);
         } else {
-            text(batch, game.fonts.tiny, game.loc.t("sigil.form." + f.id + ".desc"), x + 53f, y + 9f,
+            text(batch, game.fonts.tiny, game.loc.t("sigil.form." + f.id + ".desc"), x + 57f, y + 11f,
                     tmp.set(0.7f, 0.67f, 0.74f, 0.8f), false);
         }
         batch.setColor(Color.WHITE);
@@ -653,13 +659,13 @@ public final class SigilForgeScreen extends ScreenAdapter {
     }
 
     private void drawCollection(SpriteBatch batch, float cx) {
-        float x0 = viewWidth - 176f;
+        float x0 = viewWidth - (PANEL_W + 14f);
         Draw.rect(batch, game.art.white, x0, PANEL_Y0, PANEL_W, PANEL_H, tmp.set(0.06f, 0.052f, 0.082f, 0.86f));
         Draw.frame(batch, game.art.white, x0, PANEL_Y0, PANEL_W, PANEL_H, 1f, tmp.set(0.6f, 0.5f, 0.42f, 0.4f));
-        ctext(batch, game.fonts.small, game.loc.t("forge.collection"), x0 + PANEL_W * 0.5f, PANEL_Y0 + PANEL_H - 18f,
+        ctext(batch, game.fonts.small, game.loc.t("forge.collection"), x0 + PANEL_W * 0.5f, PANEL_Y0 + PANEL_H - 16f,
                 tmp.set(0.88f, 0.78f, 0.58f, 0.95f), false);
         if (game.run.sigils.isEmpty()) {
-            ctext(batch, game.fonts.small, game.loc.t("forge.empty"), x0 + PANEL_W * 0.5f, PANEL_Y0 + PANEL_H - 58f,
+            ctext(batch, game.fonts.small, game.loc.t("forge.empty"), x0 + PANEL_W * 0.5f, PANEL_Y0 + PANEL_H - 60f,
                     tmp.set(0.62f, 0.58f, 0.64f, 0.8f), false);
             return;
         }
@@ -673,25 +679,51 @@ public final class SigilForgeScreen extends ScreenAdapter {
             Draw.frame(batch, game.art.white, ex, ey - eh, ew, eh, 1f,
                     tmp.set(GRADE_COL[s.grade()].r, GRADE_COL[s.grade()].g, GRADE_COL[s.grade()].b, 0.4f));
             // mini glyph
-            float gs = 26f;
-            float gx = ex + 5f, gy = ey - 8f - gs;
+            float gs = 28f;
+            float gx = ex + 6f, gy = ey - 10f - gs;
             Draw.rect(batch, game.art.white, gx - 2f, gy - 2f, gs + 4f, gs + 4f, tmp.set(0.04f, 0.035f, 0.06f, 0.9f));
             drawGlyph(batch, s.glyph, gx, gy, gs, GRADE_COL[s.grade()], tmpColor(s.grade()));
-            // texts
+            // texts: name (wraps up to 2 lines), grade · score, then up to 5 stat lines
             float tx = ex + 6f + gs + 8f;
-            text(batch, game.fonts.tiny, locEpithet(s) + " " + game.loc.t("sigil.form." + s.formId()), tx, ey - 12f,
-                    tmp.set(0.96f, 0.9f, 0.8f, 1f), false);
-            text(batch, game.fonts.tiny, game.loc.t("forge.grade." + s.grade()) + " · " + s.score, tx, ey - 22f,
+            float tw = ew - 6f - gs - 14f;
+            wrapList(game.fonts.tiny, locEpithet(s) + " " + game.loc.t("sigil.form." + s.formId()), tw);
+            int lines = Math.min(2, Math.max(1, wrapTmp.size()));
+            float ny = ey - 11f;
+            for (int li = 0; li < lines; li++) {
+                text(batch, game.fonts.tiny, wrapTmp.get(li), tx, ny, tmp.set(0.96f, 0.9f, 0.8f, 1f), false);
+                ny -= 10f;
+            }
+            text(batch, game.fonts.tiny, game.loc.t("forge.grade." + s.grade()) + " · " + s.score, tx, ny,
                     tmp.set(GRADE_COL[s.grade()].r, GRADE_COL[s.grade()].g, GRADE_COL[s.grade()].b, 0.95f), false);
-            float sy = ey - 33f;
+            float sy = ny - 10f;
             for (int k = 0; k < SigilForms.STAT_COUNT; k++) {
                 int v = s.stat(k);
                 if (v == 0) continue;
                 text(batch, game.fonts.tiny, statLine(k, v), tx, sy, statColor(k, v), false);
-                sy -= 8f;
+                sy -= 9.5f;
             }
         }
         batch.setColor(Color.WHITE);
+    }
+
+    private void wrapList(BitmapFont font, String text, float maxW) {
+        wrapTmp.clear();
+        if (text == null || text.isEmpty()) return;
+        String[] words = text.split(" ");
+        StringBuilder cur = new StringBuilder();
+        for (String w : words) {
+            String cand = cur.length() == 0 ? w : cur + " " + w;
+            layout.setText(font, cand);
+            if (layout.width <= maxW || cur.length() == 0) {
+                cur.setLength(0);
+                cur.append(cand);
+            } else {
+                wrapTmp.add(cur.toString());
+                cur.setLength(0);
+                cur.append(w);
+            }
+        }
+        if (cur.length() > 0) wrapTmp.add(cur.toString());
     }
 
     private String locEpithet(SigilData s) {
@@ -737,8 +769,7 @@ public final class SigilForgeScreen extends ScreenAdapter {
         float tx = x0 + 112f;
         text(batch, game.fonts.body, locEpithet(s) + " " + game.loc.t("sigil.form." + s.formId()), tx, y0 + h - 52f,
                 tmp.set(1f, 0.94f, 0.82f, 1f), true);
-        String sub = game.loc.t("forge.grade." + s.grade()) + "  ·  " + game.loc.t("forge.score") + " "
-                + s.score + (revealResult != null ? " / 100" : "");
+        String sub = game.loc.t("forge.grade." + s.grade()) + "  ·  " + s.score + (revealResult != null ? " / 100" : "");
         text(batch, game.fonts.small, sub, tx, y0 + h - 70f, tmp.set(gc.r, gc.g, gc.b, 1f), false);
 
         // stat lines

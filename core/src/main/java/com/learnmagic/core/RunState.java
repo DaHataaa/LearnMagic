@@ -61,6 +61,13 @@ public final class RunState {
     public TreeMap<String, Integer> weaponLevels = new TreeMap<>();
     /** Rune Tree progress: node id -> bought levels (absent = 0), see gameplay.RuneTree. */
     public TreeMap<String, Integer> runeLevels = new TreeMap<>();
+    /**
+     * Battle loadout: spell ids placed in slots 1-2 (see gameplay.Loadout). Empty / incomplete
+     * lists are repaired from data order, so old saves simply keep the default loadout.
+     */
+    public ArrayList<String> spellSlots = new ArrayList<>();
+    /** Battle loadout: rune ids placed in slots 3-4 (see gameplay.Loadout). */
+    public ArrayList<String> runeSlots = new ArrayList<>();
 
     public static RunState loadOrNew(boolean fresh) {
         RunState r = null;
@@ -96,6 +103,8 @@ public final class RunState {
         r.bonusMaxMana = Math.max(0, r.bonusMaxMana);
         r.applesBought = Math.max(0, r.applesBought);
         r.breadsBought = Math.max(0, r.breadsBought);
+        if (r.spellSlots == null) r.spellSlots = new ArrayList<>();
+        if (r.runeSlots == null) r.runeSlots = new ArrayList<>();
         normalizeTree(r);
         return r;
     }
@@ -133,6 +142,19 @@ public final class RunState {
         } catch (Exception e) {
             Gdx.app.log("RunState", "Save failed: " + e.getMessage());
         }
+    }
+
+    /** Index (0..3) of the chosen element in {@code TreeDef.ELEMENTS} / data.elements order. */
+    public int elementIndex() {
+        for (int i = 0; i < TreeDef.ELEMENTS.length; i++) {
+            if (TreeDef.ELEMENTS[i].equals(elementId)) return i;
+        }
+        return 0;
+    }
+
+    /** True when {@code elementId} is the hero's own (chosen) element. */
+    public boolean isOwnElement(String elementId) {
+        return elementId != null && elementId.equals(this.elementId);
     }
 
     /** Total number of elemental orbs collected in this run (any elements). */

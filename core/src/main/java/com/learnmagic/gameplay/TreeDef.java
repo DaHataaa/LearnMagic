@@ -12,6 +12,13 @@ import java.util.TreeMap;
  * lives in a {@code TreeMap<nodeId, level>} inside {@link RunState}, so one
  * screen and one rule set serve every tree; the trees themselves only supply
  * their {@link Def} (see {@link CoreTree}, {@link WeaponTree}).
+ *
+ * <p>Prices: the bulk of every regular node is paid with elemental orbs of the
+ * hero's OWN element ({@link RunState#elementId} and {@link Node#costOwn});
+ * thematically fitting nodes also ask for a small amount of one other element
+ * ({@link Node#costExtra}, fixed elements in {@link #ELEMENTS} order: fire,
+ * water, earth, air). Branch capstones / sockets cost an orb of power. Orbs
+ * can be invested at any time; the trees are not gated behind teachers.
  */
 public final class TreeDef {
     public static final int RESULT_OK = 0;
@@ -22,6 +29,10 @@ public final class TreeDef {
 
     /** Pseudo node id of the free root of every tree. */
     public static final String ROOT = "root";
+
+    /** Element ids in data.elements order: the index is the orb kind (4 = orb of power in cost rows). */
+    public static final String[] ELEMENTS = {"fire", "water", "earth", "air"};
+    public static final int POWER_SLOT = 4;
 
     public static final class Node {
         public final String id;
@@ -35,9 +46,11 @@ public final class TreeDef {
         public final String nameKey;
         public final String descKey;
         public final int maxLevel;
-        /** Elemental orbs (any elements) per level. */
-        public final int costOrbs;
-        /** Orbs of power per level. */
+        /** Elemental orbs of the hero's own element per level (the bulk of every price). */
+        public final int costOwn;
+        /** Extra orbs of specific other elements per level, fixed {fire, water, earth, air} counts. */
+        public final int[] costExtra;
+        /** Orbs of power per level (branch capstones / sockets). */
         public final int costPower;
         /** Stats granted per level (may be empty for sockets). */
         public final String[] stats;
@@ -48,7 +61,8 @@ public final class TreeDef {
         public final String icon;
 
         public Node(String id, int branch, int tier, String parent, int parentLevel, String nameKey, String descKey,
-                    int maxLevel, int costOrbs, int costPower, String[] stats, float[] perLevel, boolean socket, String icon) {
+                    int maxLevel, int costOwn, int[] costExtra, int costPower, String[] stats, float[] perLevel,
+                    boolean socket, String icon) {
             this.id = id;
             this.branch = branch;
             this.tier = tier;
@@ -57,12 +71,19 @@ public final class TreeDef {
             this.nameKey = nameKey;
             this.descKey = descKey;
             this.maxLevel = maxLevel;
-            this.costOrbs = costOrbs;
+            this.costOwn = costOwn;
+            this.costExtra = costExtra == null ? new int[4] : costExtra.clone();
             this.costPower = costPower;
             this.stats = stats;
             this.perLevel = perLevel;
             this.socket = socket;
             this.icon = icon;
+        }
+
+        /** True when the node also asks for orbs of other elements on top of the hero's own element. */
+        public boolean hasExtraCost() {
+            for (int v : costExtra) if (v > 0) return true;
+            return false;
         }
     }
 
@@ -137,8 +158,47 @@ public final class TreeDef {
         return level(levels, n.parent) >= n.parentLevel;
     }
 
+    /** Index (0..3) of the hero's own element in {@link #ELEMENTS} order. */
+    public static int ownIndex(RunState run) {
+        String id = run == null ? null : run.elementId;
+        for (int i = 0; i < ELEMENTS.length; i++) if (ELEMENTS[i].equals(id)) return i;
+        return 0;
+    }
+
+    /**
+     * Elemental price of one level as {fire, water, earth, air} counts: the hero's own
+     * element gets {@link Node#costOwn}, the fixed {@link Node#costExtra} counts are added
+     * on top (if the own element is one of them, the counts simply add up).
+     */
+    public static int[] costVector(RunState run, Node n) {
+        int[] v = new int[4];
+        if (n == null) return v;
+        int own = ownIndex(run);
+        for (int i = 0; i < 4; i++) {
+            v[i] = (i == own ? n.costOwn : 0) + (i < n.costExtra.length ? Math.max(0, n.costExtra[i]) : 0);
+        }
+        return v;
+    }
+
+    /** Total elemental orbs (all elements together) of one level. */
+    public static int totalElementCost(RunState run, Node n) {
+        int sum = 0;
+        for (int v : costVector(run, n)) sum += v;
+        return sum;
+    }
+
+    /** True when every element of {@link #costVector} and the power orbs are in stock. */
     public static boolean affordable(RunState run, Node n) {
-        return run.totalOrbs() >= n.costOrbs && run.powerOrbs >= n.costPower;
+        if (run == null || n == null) return false;
+        int[] v = costVector(run, n);
+        for (int i = 0; i < 4; i++) {
+            if (orbCount(run, i) < v[i]) return false;
+        }
+        return run.powerOrbs >= n.costPower;
+    }
+
+    private static int orbCount(RunState run, int i) {
+        return run.elementOrbs != null && i < run.elementOrbs.length ? Math.max(0, run.elementOrbs[i]) : 0;
     }
 
     public static int canBuy(RunState run, TreeMap<String, Integer> levels, Node n) {
@@ -149,12 +209,13 @@ public final class TreeDef {
         return RESULT_OK;
     }
 
-    /** Buys one level of the node (spends orbs immediately). Returns a RESULT_* code. */
+    /** Buys one level of the node (spends the exact element/power price immediately). Returns a RESULT_* code. */
     public static int buy(RunState run, TreeMap<String, Integer> levels, Node n) {
         int res = canBuy(run, levels, n);
         if (res != RESULT_OK) return res;
-        if (n.costOrbs > 0 && !run.spendElementOrbs(n.costOrbs)) return RESULT_NO_ORBS;
-        if (n.costPower > 0) run.powerOrbs -= n.costPower;
+        int[] v = costVector(run, n);
+        for (int i = 0; i < 4; i++) run.elementOrbs[i] -= v[i];
+        run.powerOrbs -= n.costPower;
         levels.put(n.id, level(levels, n.id) + 1);
         return RESULT_OK;
     }
@@ -177,17 +238,50 @@ public final class TreeDef {
         return out;
     }
 
-    /** Orbs invested into a tree: {elemental, power} (used for the refund preview and the reset). */
-    public static int[] spent(Def def, TreeMap<String, Integer> levels) {
-        int orbs = 0, power = 0;
-        if (def == null) return new int[]{0, 0};
+    /**
+     * Orbs invested into a tree per kind, in {@link #ELEMENTS} order plus power at
+     * {@link #POWER_SLOT}: {fire, water, earth, air, power}. Used for the refund preview and the reset,
+     * so a reset returns exactly the orbs that were paid.
+     */
+    public static int[] spent(Def def, TreeMap<String, Integer> levels, RunState run) {
+        int[] out = new int[5];
+        if (def == null) return out;
         for (Node n : def.nodes) {
             int lvl = level(levels, n.id);
             if (lvl <= 0) continue;
-            orbs += n.costOrbs * lvl;
-            power += n.costPower * lvl;
+            int[] v = costVector(run, n);
+            for (int i = 0; i < 4; i++) out[i] += v[i] * lvl;
+            out[POWER_SLOT] += n.costPower * lvl;
         }
-        return new int[]{orbs, power};
+        return out;
+    }
+
+    /** Sum of all elemental orbs in a {@link #spent} vector (power excluded). */
+    public static int elementalTotal(int[] spent) {
+        int sum = 0;
+        for (int i = 0; i < 4 && i < spent.length; i++) sum += spent[i];
+        return sum;
+    }
+
+    /** Sum of all orbs in a {@link #spent} vector (elemental + power). */
+    public static int total(int[] spent) {
+        int sum = 0;
+        for (int v : spent) sum += v;
+        return sum;
+    }
+
+    /** True when any of the three progression trees has a node the hero can buy right now. */
+    public static boolean anyTreeAffordable(RunState run) {
+        if (run == null) return false;
+        return anyAffordable(run, CoreTree.DEF, run.coreLevels)
+                || anyAffordable(run, WeaponTree.DEF, run.weaponLevels)
+                || anyAffordable(run, RuneTree.DEF, run.runeLevels);
+    }
+
+    private static boolean anyAffordable(RunState run, Def def, TreeMap<String, Integer> levels) {
+        if (def == null || levels == null) return false;
+        for (Node n : def.nodes) if (canBuy(run, levels, n) == RESULT_OK) return true;
+        return false;
     }
 
     /** Removes unknown nodes, non-positive and over-max levels from a loaded save. */

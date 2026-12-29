@@ -12,4 +12,6 @@ public final class Orb {
     public float age;
     public float phase;
     public float magnetSpeed;
+    /** Index of the arena item spot this orb came from, or -1 for enemy drops / fallen orbs. */
+    public int spot = -1;
 }

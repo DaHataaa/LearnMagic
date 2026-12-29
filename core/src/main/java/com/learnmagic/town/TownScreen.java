@@ -327,7 +327,10 @@ public final class TownScreen extends ScreenAdapter {
         hudCam.update();
         batch.setProjectionMatrix(hudCam.combined);
         batch.begin();
-        if (!journalOpen) hud.drawOrbsOnly(batch, game.run, game.run.elementId, wallTime, viewWidth);
+        if (!journalOpen) {
+            hud.drawOrbsOnly(batch, game.run, game.run.elementId, wallTime, viewWidth);
+            hud.drawTreeButton(batch, game.loc, game.run, viewWidth, false, treeButtonHover(), wallTime);
+        }
         if (journalOpen) {
             journal.draw(batch, game, viewWidth);
         } else {
@@ -346,7 +349,7 @@ public final class TownScreen extends ScreenAdapter {
             game.updateOverlay.draw(batch, game.art.white, viewWidth);
             game.updateOverlay.drawCursor(batch, game.art.white);
         } else {
-            if (game.updateOverlay.bannerVisible()) game.updateOverlay.drawBanner(batch, game.art.white, 10f, 350f);
+            if (game.updateOverlay.bannerVisible()) game.updateOverlay.drawBanner(batch, game.art.white, 10f, 320f);
             drawCursor(batch);
         }
         batch.end();
@@ -548,6 +551,17 @@ public final class TownScreen extends ScreenAdapter {
             hoverBuilding = null;
             hoverNpc = null;
             hoverPortal = false;
+            return false;
+        }
+        if (hud.treeButtonHover(mouseLogicalX, mouseLogicalY, viewWidth, false)) {
+            // the HUD trees button swallows the pointer: no world target / tooltip underneath it
+            hoverBuilding = null;
+            hoverNpc = null;
+            hoverPortal = false;
+            if (clicked) {
+                openTree();
+                return true;
+            }
             return false;
         }
         hoverBuilding = map.buildingAt(mouseWorldX, mouseWorldY);
@@ -1055,12 +1069,18 @@ public final class TownScreen extends ScreenAdapter {
     private static final Color CUR_SHADE_ACTIVE = Colors.hex("#d5974c");
     private static final Color CUR_GEM_ACTIVE = Colors.hex("#fff0b8");
 
+    /** True when the global trees button is hovered and clickable right now. */
+    private boolean treeButtonHover() {
+        return !paused && !journalOpen && !dialogue.isOpen() && !game.updateOverlay.isOpen()
+                && hud.treeButtonHover(mouseLogicalX, mouseLogicalY, viewWidth, false);
+    }
+
     private void drawCursor(SpriteBatch batch) {
         int tx = Math.round(mouseLogicalX);
         int ty = Math.round(mouseLogicalY);
         boolean active = !paused && !journalOpen && (dialogue.isOpen()
                 ? (dialogue.isChoosing() && dialogue.hoverOption(game, mouseLogicalX, mouseLogicalY, viewWidth) >= 0)
-                : hoverInRange());
+                : (hoverInRange() || treeButtonHover()));
         Color hi = active ? CUR_HI_ACTIVE : CUR_HI;
         Color fill = active ? CUR_FILL_ACTIVE : CUR_FILL;
         Color shade = active ? CUR_SHADE_ACTIVE : CUR_SHADE;

@@ -24,6 +24,7 @@ import com.learnmagic.engine.SceneRenderer;
 import com.learnmagic.gfx.Colors;
 import com.learnmagic.gfx.PixelViewport;
 import com.learnmagic.town.TownScreen;
+import com.learnmagic.tree.TreeScreen;
 
 import java.util.Random;
 
@@ -68,6 +69,25 @@ public final class SandboxScreen extends ScreenAdapter {
     private boolean shotTaken;
     private boolean killedForDebug;
     private boolean pauseTestDone;
+    /** Set on the frame the HUD trees button was clicked (handled right after input gathering). */
+    private boolean treeClickRequested;
+    private float hudMouseX, hudMouseY;
+    // dev harness: --clicks in the sandbox only presses HUD buttons (the trees button), never casts
+    private float forcedMouseX = Float.NaN, forcedMouseY = Float.NaN;
+    private int devClickIdx;
+    private boolean scriptedHudClick;
+
+    private boolean devClick(float time) {
+        if (options.devClickTimes == null) return false;
+        boolean fired = false;
+        while (devClickIdx < options.devClickTimes.length && time >= options.devClickTimes[devClickIdx]) {
+            forcedMouseX = options.devClickX[devClickIdx];
+            forcedMouseY = options.devClickY[devClickIdx];
+            devClickIdx++;
+            fired = true;
+        }
+        return fired;
+    }
     private int fsToggleIndex;
     private int windowedWidth = 1280;
     private int windowedHeight = 720;
@@ -125,6 +145,14 @@ public final class SandboxScreen extends ScreenAdapter {
         // adaptive canvas: always fills the window, extra width on ultrawide shows more world
         viewWidth = viewport.updateToWindow(Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), false);
 
+        scriptedHudClick = devClick(wallTime);
+        if (!Float.isNaN(forcedMouseX)) {
+            hudMouseX = forcedMouseX;
+            hudMouseY = forcedMouseY;
+        } else {
+            hudMouseX = Gdx.input.getX() * viewWidth / Math.max(1, Gdx.graphics.getWidth());
+            hudMouseY = 360f * (1f - Gdx.input.getY() / (float) Math.max(1, Gdx.graphics.getHeight()));
+        }
         // Esc toggles a minimal pause menu (resume / language / quit / updates); no in-game helper text.
         if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE) && !game.updateOverlay.isOpen()) {
             paused = !paused;
@@ -145,6 +173,11 @@ public final class SandboxScreen extends ScreenAdapter {
             }
 
             InputState in = demo != null ? demo.update(dt, world) : gatherRealInput();
+            if (treeClickRequested) {
+                treeClickRequested = false;
+                openTree();
+                return;
+            }
             if (demo != null && options.demoKillAt > 0f && !killedForDebug && elapsed >= options.demoKillAt) {
                 killedForDebug = true;
                 world.debugKillPlayer();
@@ -200,6 +233,10 @@ public final class SandboxScreen extends ScreenAdapter {
                     game.audio.play("ui_switch", 0.5f, 1.05f);
                     game.updateOverlay.open();
                 }
+                if (Gdx.input.isKeyJustPressed(Input.Keys.T)) {
+                    openTree();
+                    return;
+                }
                 if (Gdx.input.isKeyJustPressed(Input.Keys.F1)) {
                     game.loc.toggle();
                 }
@@ -241,6 +278,10 @@ public final class SandboxScreen extends ScreenAdapter {
         batch.setProjectionMatrix(hudCam.combined);
         batch.begin();
         hud.draw(batch, world, game.fx.flashColor, viewWidth);
+        if (!paused) {
+            boolean hov = demo == null && !world.dead && hud.treeButtonHover(hudMouseX, hudMouseY, viewWidth, true);
+            hud.drawTreeButton(batch, game.loc, game.run, viewWidth, true, hov, wallTime);
+        }
         if (paused && !game.updateOverlay.isOpen()) {
             hud.drawPause(batch, game.loc, viewWidth, false, game.updates != null ? game.updates.availableBadge() : null);
         }
@@ -248,7 +289,7 @@ public final class SandboxScreen extends ScreenAdapter {
             game.updateOverlay.draw(batch, game.art.white, viewWidth);
             game.updateOverlay.drawCursor(batch, game.art.white);
         } else if (game.updateOverlay.bannerVisible()) {
-            game.updateOverlay.drawBanner(batch, game.art.white, 10f, 304f);
+            game.updateOverlay.drawBanner(batch, game.art.white, 10f, 271f);
         }
         batch.end();
 
@@ -276,8 +317,11 @@ public final class SandboxScreen extends ScreenAdapter {
         in.aimWorldY = unproject.y;
 
         boolean lmb = Gdx.input.isButtonPressed(Input.Buttons.LEFT);
-        in.quickPressed = lmb && !prevLmb;
-        in.pointerHeld = lmb;
+        boolean onTreeBtn = hud.treeButtonHover(hudMouseX, hudMouseY, viewWidth, true);
+        in.quickPressed = lmb && !prevLmb && !onTreeBtn;
+        in.pointerHeld = lmb && !onTreeBtn;
+        if (((lmb && !prevLmb) || scriptedHudClick) && onTreeBtn) treeClickRequested = true;
+        scriptedHudClick = false;
         prevLmb = lmb;
 
         boolean rmb = Gdx.input.isButtonPressed(Input.Buttons.RIGHT);
@@ -311,6 +355,13 @@ public final class SandboxScreen extends ScreenAdapter {
             toggleFullscreen();
         }
         return in;
+    }
+
+    /** Opens the progression trees / slots screen; Back returns to a fresh clearing with the same run. */
+    private void openTree() {
+        game.run.save();
+        game.audio.play("ui_switch", 0.6f, 1.1f);
+        game.switchScreen(new TreeScreen(game, options, "sandbox", world.player.pos.x, world.player.pos.y));
     }
 
     private void toggleFullscreen() {

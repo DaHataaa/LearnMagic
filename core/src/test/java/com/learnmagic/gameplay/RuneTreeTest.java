@@ -9,6 +9,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.TreeMap;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -54,12 +55,12 @@ class RuneTreeTest {
 
     @Test
     void runePurchasesFollowCostsRequirementsAndLimits() {
-        RunState run = new RunState();
-        run.elementOrbs = new int[]{0, 0, 0, 7}; // any element pays
-        TreeDef.Node flight = RuneTree.byId("rune_lance_flight");
-        TreeDef.Node lanceEdge = RuneTree.byId("rune_lance_edge");
-        TreeDef.Node reach = RuneTree.byId("rune_lance_reach");
-        TreeDef.Node fan = RuneTree.byId("rune_lance_fan");
+        RunState run = new RunState(); // own element = fire
+        run.elementOrbs = new int[]{7, 0, 0, 0};
+        TreeDef.Node flight = RuneTree.byId("rune_lance_flight"); // 2 fire per level
+        TreeDef.Node lanceEdge = RuneTree.byId("rune_lance_edge"); // 2 fire + 1 earth per level
+        TreeDef.Node reach = RuneTree.byId("rune_lance_reach");   // 3 fire + 1 air per level
+        TreeDef.Node fan = RuneTree.byId("rune_lance_fan");       // 1 orb of power
 
         assertEquals(RuneTree.RESULT_OK, RuneTree.buy(run, flight));
         assertEquals(RuneTree.RESULT_OK, RuneTree.buy(run, flight));
@@ -70,22 +71,25 @@ class RuneTreeTest {
         assertEquals(0, run.coreLevels.size(), "rune purchases never touch the core tree state");
         assertEquals(0, run.weaponLevels.size(), "rune purchases never touch the weapon tree state");
 
-        run.elementOrbs = new int[]{0, 0, 0, 0};
-        run.elementOrbs[0] = 40;
+        run.elementOrbs = new int[]{40, 5, 5, 5};
         assertEquals(RuneTree.RESULT_OK, RuneTree.buy(run, flight));
         assertEquals(4, RuneTree.level(run, "rune_lance_flight"));
         int orbs = run.totalOrbs();
         assertEquals(RuneTree.RESULT_MAXED, RuneTree.buy(run, flight));
         assertEquals(orbs, run.totalOrbs());
 
-        // edge: 2 orbs per level, max 4
+        // edge: 2 fire + 1 earth per level, max 4 -> spends 8 fire and 4 earth
         for (int i = 0; i < 4; i++) assertEquals(RuneTree.RESULT_OK, RuneTree.buy(run, lanceEdge));
         assertEquals(RuneTree.RESULT_MAXED, RuneTree.buy(run, lanceEdge));
-        // reach needs Edge level 2; fan needs Reach level 2
+        assertEquals(30, run.elementOrbs[0]);
+        assertEquals(1, run.elementOrbs[2]);
+        // reach needs Edge level 2 (met); fan needs Reach level 2
         assertTrue(RuneTree.unlocked(run, reach));
         assertEquals(RuneTree.RESULT_OK, RuneTree.buy(run, reach));
         assertEquals(RuneTree.RESULT_LOCKED, RuneTree.buy(run, fan));
         assertEquals(RuneTree.RESULT_OK, RuneTree.buy(run, reach));
+        assertEquals(24, run.elementOrbs[0]);
+        assertEquals(3, run.elementOrbs[3], "two air orbs went into reach");
 
         // branch ends are bought with orbs of power only
         run.powerOrbs = 0;
@@ -200,32 +204,41 @@ class RuneTreeTest {
 
     @Test
     void spentAndRefundMathAddsUpForEveryTree() {
-        RunState run = new RunState();
-        run.coreLevels.put("flame_heat", 2);   // 2 x 2 = 4
-        run.coreLevels.put("flame_embers", 1); // 2
+        RunState run = new RunState(); // own element = fire
+        run.coreLevels.put("flame_heat", 2);   // 4 fire
+        run.coreLevels.put("flame_embers", 1); // 2 fire + 1 air
         run.coreLevels.put("socket_flame", 1); // 1 power
-        run.weaponLevels.put("bolt_swift", 4); // 8
-        run.weaponLevels.put("bolt_pierce", 2);// 6
+        run.weaponLevels.put("bolt_swift", 4); // 8 fire
+        run.weaponLevels.put("bolt_pierce", 2);// 4 fire + 2 air
         run.weaponLevels.put("bolt_twin", 1);  // 1 power
-        run.runeLevels.put("rune_trace_time", 3); // 6
-        run.runeLevels.put("rune_trace_ease", 2); // 6
+        run.runeLevels.put("rune_trace_time", 3); // 6 fire
+        run.runeLevels.put("rune_trace_ease", 2); // 4 fire + 2 water
         run.runeLevels.put("rune_nova_second", 1); // 1 power
-        int[] core = TreeDef.spent(CoreTree.DEF, run.coreLevels);
-        int[] weapon = TreeDef.spent(WeaponTree.DEF, run.weaponLevels);
-        int[] runes = TreeDef.spent(RuneTree.DEF, run.runeLevels);
-        assertEquals(6, core[0]);
-        assertEquals(1, core[1]);
-        assertEquals(14, weapon[0]);
-        assertEquals(1, weapon[1]);
-        assertEquals(12, runes[0]);
-        assertEquals(1, runes[1]);
+        int[] core = TreeDef.spent(CoreTree.DEF, run.coreLevels, run);
+        int[] weapon = TreeDef.spent(WeaponTree.DEF, run.weaponLevels, run);
+        int[] runes = TreeDef.spent(RuneTree.DEF, run.runeLevels, run);
+        assertArrayEquals(new int[]{6, 0, 0, 1, 1}, core, "core: fire, water, earth, air, power");
+        assertArrayEquals(new int[]{12, 0, 0, 2, 1}, weapon, "weapon: fire, water, earth, air, power");
+        assertArrayEquals(new int[]{10, 2, 0, 0, 1}, runes, "runes: fire, water, earth, air, power");
+        assertEquals(7, TreeDef.elementalTotal(core));
+        assertEquals(8, TreeDef.total(core));
+        assertEquals(14, TreeDef.elementalTotal(weapon));
+        assertEquals(15, TreeDef.total(weapon));
+        assertEquals(12, TreeDef.elementalTotal(runes));
+        assertEquals(13, TreeDef.total(runes));
+
+        // with water as the own element Steady Hand (2 own + 1 water) costs 3 water per level
+        RunState w = new RunState();
+        w.elementId = "water";
+        w.runeLevels.put("rune_trace_ease", 2);
+        assertArrayEquals(new int[]{0, 6, 0, 0, 0}, TreeDef.spent(RuneTree.DEF, w.runeLevels, w));
+
         // clearing the levels refunds the whole spent amount back to zero
         run.runeLevels.clear();
-        int[] after = TreeDef.spent(RuneTree.DEF, run.runeLevels);
-        assertEquals(0, after[0]);
-        assertEquals(0, after[1]);
-        int[] empty = TreeDef.spent(null, new TreeMap<>());
-        assertEquals(0, empty[0] + empty[1]);
+        int[] after = TreeDef.spent(RuneTree.DEF, run.runeLevels, run);
+        assertEquals(0, TreeDef.total(after));
+        int[] empty = TreeDef.spent(null, new TreeMap<>(), run);
+        assertEquals(0, TreeDef.total(empty));
     }
 
     @Test
@@ -243,7 +256,7 @@ class RuneTreeTest {
             perBranch[n.branch]++;
             assertFalse(n.socket, "sigil sockets live in the core tree only");
             assertTrue(n.maxLevel >= 1);
-            assertTrue(n.costOrbs > 0 || n.costPower > 0);
+            assertTrue(n.costOwn > 0 || n.costPower > 0);
             assertTrue(n.nameKey.startsWith("rune.") && n.descKey.startsWith("rune."));
             if (TreeDef.ROOT.equals(n.parent)) {
                 assertEquals(1, n.tier, n.id + " only tier 1 may hang off the root");
@@ -259,9 +272,11 @@ class RuneTreeTest {
                 powerEnds++;
                 assertEquals(1, n.maxLevel, n.id + " branch end is a single purchase");
                 assertEquals(1, n.costPower, n.id + " branch end costs an orb of power");
-                assertEquals(0, n.costOrbs);
+                assertEquals(0, n.costOwn);
+                assertFalse(n.hasExtraCost(), n.id);
             } else {
                 assertEquals(0, n.costPower, n.id + " regular nodes cost elemental orbs");
+                assertTrue(n.costOwn > 0, n.id);
             }
             assertTrue(n.stats.length >= 1, n.id + " must grant a stat");
             assertEquals(n.stats.length, n.perLevel.length);

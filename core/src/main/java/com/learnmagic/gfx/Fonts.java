@@ -29,12 +29,12 @@ public final class Fonts implements Disposable {
         FreeTypeFontGenerator generator = new FreeTypeFontGenerator(Gdx.files.internal("fonts/Tiny5-Regular.ttf"));
         try {
             // Slightly larger sizes than the first pass: Tiny5 has a small x-height and needs room to breathe.
-            tiny = make(generator, 10);
-            small = make(generator, 14);
-            body = make(generator, 17);
-            title = make(generator, 24);
-            big = make(generator, 36);
-            huge = make(generator, 56);
+            tiny = make(generator, 12);
+            small = make(generator, 16);
+            body = make(generator, 19);
+            title = make(generator, 27);
+            big = make(generator, 38);
+            huge = make(generator, 58);
         } finally {
             generator.dispose();
         }

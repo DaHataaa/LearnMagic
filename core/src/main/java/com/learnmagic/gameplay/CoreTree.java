@@ -54,6 +54,13 @@ public final class CoreTree {
     private static final String SOCKET_DESC = "tree.socket.desc";
     private static final String[] NO_STATS = {};
     private static final float[] NO_VALUES = {};
+    /** No extra elements: the node is paid with own-element orbs only. */
+    private static final int[] NO_EXTRA = {0, 0, 0, 0};
+
+    /** Extra-element price per level: {fire, water, earth, air} fixed element counts. */
+    private static int[] e(int fire, int water, int earth, int air) {
+        return new int[]{fire, water, earth, air};
+    }
 
     /** Static content of the Core Tree. */
     public static final TreeDef.Def DEF = build();
@@ -63,44 +70,44 @@ public final class CoreTree {
 
     private static TreeDef.Def build() {
         TreeDef.Node[] nodes = {
-                // ---- Пламя / Flame: damage and burn --------------------------------------------
+                // ---- Пламя / Flame: damage and burn (air feeds the flame) --------------------------
                 new TreeDef.Node("flame_heat", BRANCH_FLAME, 1, ROOT, 0,
-                        "tree.flame_heat.name", "tree.flame_heat.desc", 4, 2, 0,
+                        "tree.flame_heat.name", "tree.flame_heat.desc", 4, 2, NO_EXTRA, 0,
                         new String[]{ST_DAMAGE}, new float[]{5f}, false, "flame"),
                 new TreeDef.Node("flame_embers", BRANCH_FLAME, 2, "flame_heat", 1,
-                        "tree.flame_embers.name", "tree.flame_embers.desc", 4, 2, 0,
+                        "tree.flame_embers.name", "tree.flame_embers.desc", 4, 2, e(0, 0, 0, 1), 0,
                         new String[]{ST_BURN}, new float[]{10f}, false, "embers"),
                 new TreeDef.Node("flame_blaze", BRANCH_FLAME, 3, "flame_embers", 2,
-                        "tree.flame_blaze.name", "tree.flame_blaze.desc", 3, 3, 0,
+                        "tree.flame_blaze.name", "tree.flame_blaze.desc", 3, 3, e(0, 0, 0, 1), 0,
                         new String[]{ST_DAMAGE}, new float[]{6f}, false, "blaze"),
                 new TreeDef.Node("socket_flame", BRANCH_FLAME, 4, "flame_blaze", 1,
-                        "tree.socket_flame.name", SOCKET_DESC, 1, 0, 1,
+                        "tree.socket_flame.name", SOCKET_DESC, 1, 0, NO_EXTRA, 1,
                         NO_STATS, NO_VALUES, true, "socket"),
-                // ---- Исток / Source: health, mana and cast speed --------------------------------
+                // ---- Исток / Source: health, mana and cast speed (water for the flow) ------------
                 new TreeDef.Node("source_well", BRANCH_SOURCE, 1, ROOT, 0,
-                        "tree.source_well.name", "tree.source_well.desc", 4, 2, 0,
+                        "tree.source_well.name", "tree.source_well.desc", 4, 2, NO_EXTRA, 0,
                         new String[]{ST_MAX_HP, ST_MAX_MANA}, new float[]{6f, 4f}, false, "well"),
                 new TreeDef.Node("source_flow", BRANCH_SOURCE, 2, "source_well", 1,
-                        "tree.source_flow.name", "tree.source_flow.desc", 4, 2, 0,
+                        "tree.source_flow.name", "tree.source_flow.desc", 4, 2, e(0, 1, 0, 0), 0,
                         new String[]{ST_REGEN}, new float[]{8f}, false, "flow"),
                 new TreeDef.Node("source_swift", BRANCH_SOURCE, 3, "source_flow", 2,
-                        "tree.source_swift.name", "tree.source_swift.desc", 3, 3, 0,
+                        "tree.source_swift.name", "tree.source_swift.desc", 3, 3, e(0, 0, 0, 1), 0,
                         new String[]{ST_CAST}, new float[]{6f}, false, "swift"),
                 new TreeDef.Node("socket_source", BRANCH_SOURCE, 4, "source_swift", 1,
-                        "tree.socket_source.name", SOCKET_DESC, 1, 0, 1,
+                        "tree.socket_source.name", SOCKET_DESC, 1, 0, NO_EXTRA, 1,
                         NO_STATS, NO_VALUES, true, "socket"),
-                // ---- Форма / Form: radius and mana economy ---------------------------------------
+                // ---- Форма / Form: radius and mana economy (earth gives the shape) ---------------
                 new TreeDef.Node("form_span", BRANCH_FORM, 1, ROOT, 0,
-                        "tree.form_span.name", "tree.form_span.desc", 4, 2, 0,
+                        "tree.form_span.name", "tree.form_span.desc", 4, 2, NO_EXTRA, 0,
                         new String[]{ST_RADIUS}, new float[]{4f}, false, "span"),
                 new TreeDef.Node("form_thrift", BRANCH_FORM, 2, "form_span", 1,
-                        "tree.form_thrift.name", "tree.form_thrift.desc", 4, 2, 0,
+                        "tree.form_thrift.name", "tree.form_thrift.desc", 4, 2, e(0, 0, 1, 0), 0,
                         new String[]{ST_MANA}, new float[]{3f}, false, "thrift"),
                 new TreeDef.Node("form_expanse", BRANCH_FORM, 3, "form_thrift", 2,
-                        "tree.form_expanse.name", "tree.form_expanse.desc", 3, 3, 0,
+                        "tree.form_expanse.name", "tree.form_expanse.desc", 3, 3, e(0, 0, 1, 0), 0,
                         new String[]{ST_RADIUS}, new float[]{5f}, false, "expanse"),
                 new TreeDef.Node("socket_form", BRANCH_FORM, 4, "form_expanse", 1,
-                        "tree.socket_form.name", SOCKET_DESC, 1, 0, 1,
+                        "tree.socket_form.name", SOCKET_DESC, 1, 0, NO_EXTRA, 1,
                         NO_STATS, NO_VALUES, true, "socket"),
         };
         return new TreeDef.Def("core", "tree.tab.core", "tree.core.title", "tree.summary", "tree.summary.hint",

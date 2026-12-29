@@ -47,8 +47,12 @@ public final class LaunchOptions {
     public int devDialogChoose = -1;
     /** Dev: open the town journal overlay right away (screenshots). */
     public boolean devJournal;
-    /** Dev: add N fire orbs on start (to reach quest states in screenshots). */
+    /** Dev: add N orbs of EVERY element on start (to reach quest/tree states in screenshots). */
     public int giveOrbs;
+    /** Dev: pretend the newest GitHub release is this version (no network; updater screenshots). */
+    public String fakeUpdate;
+    /** Dev: together with fakeUpdate: the update is already downloaded and ready to restart. */
+    public boolean fakeUpdateReady;
     /** Dev: add N orbs of power on start (Core Tree sockets, screenshots). */
     public int givePower;
     /** Dev: training-dummy practice auto-casts spells at the dummy (screenshots). */

@@ -41,23 +41,23 @@ class WeaponTreeTest {
             assertEquals(expected, WeaponTree.canBuy(run, n), n.id + " canBuy");
         }
         // a locked node rejects purchases and stays at zero even with plenty of orbs
-        run.elementOrbs = new int[]{20, 0, 0, 0};
+        run.elementOrbs = new int[]{20, 0, 0, 3};
         run.powerOrbs = 3;
         TreeDef.Node pierce = WeaponTree.byId("bolt_pierce");
         assertEquals(WeaponTree.RESULT_LOCKED, WeaponTree.buy(run, pierce));
         assertEquals(0, WeaponTree.level(run, "bolt_pierce"));
-        assertEquals(20, run.totalOrbs());
+        assertEquals(23, run.totalOrbs(), "20 fire + 3 air untouched by the locked attempt");
         assertEquals(3, run.powerOrbs);
     }
 
     @Test
     void weaponPurchasesFollowCostsRequirementsAndLimits() {
-        RunState run = new RunState();
-        run.elementOrbs = new int[]{0, 7, 0, 0}; // any element pays
-        TreeDef.Node swift = WeaponTree.byId("bolt_swift");
-        TreeDef.Node pierce = WeaponTree.byId("bolt_pierce");
-        TreeDef.Node shards = WeaponTree.byId("bolt_shards");
-        TreeDef.Node twin = WeaponTree.byId("bolt_twin");
+        RunState run = new RunState(); // own element = fire
+        run.elementOrbs = new int[]{7, 0, 0, 0};
+        TreeDef.Node swift = WeaponTree.byId("bolt_swift");   // 2 fire per level
+        TreeDef.Node pierce = WeaponTree.byId("bolt_pierce"); // 2 fire + 1 air per level
+        TreeDef.Node shards = WeaponTree.byId("bolt_shards"); // 3 fire + 1 earth per level
+        TreeDef.Node twin = WeaponTree.byId("bolt_twin");     // 1 orb of power
 
         assertEquals(WeaponTree.RESULT_OK, WeaponTree.buy(run, swift));
         assertEquals(WeaponTree.RESULT_OK, WeaponTree.buy(run, swift));
@@ -67,24 +67,31 @@ class WeaponTreeTest {
         assertEquals(3, WeaponTree.level(run, "bolt_swift"));
         assertEquals(0, run.coreLevels.size(), "weapon purchases never touch the core tree state");
 
-        run.elementOrbs = new int[]{0, 0, 30, 0};
+        run.elementOrbs = new int[]{30, 0, 0, 2}; // 30 fire, 2 air
         assertEquals(WeaponTree.RESULT_OK, WeaponTree.buy(run, swift));
         assertEquals(4, WeaponTree.level(run, "bolt_swift"));
         int orbs = run.totalOrbs();
         assertEquals(WeaponTree.RESULT_MAXED, WeaponTree.buy(run, swift));
         assertEquals(orbs, run.totalOrbs());
 
-        // pierce: 3 orbs, max 2
+        // pierce: 2 fire + 1 air, max 2
         assertEquals(WeaponTree.RESULT_OK, WeaponTree.buy(run, pierce));
         assertEquals(WeaponTree.RESULT_OK, WeaponTree.buy(run, pierce));
         assertEquals(WeaponTree.RESULT_MAXED, WeaponTree.buy(run, pierce));
         assertEquals(2, WeaponTree.level(run, "bolt_pierce"));
+        assertEquals(24, run.elementOrbs[0]);
+        assertEquals(0, run.elementOrbs[3], "both air orbs were spent on pierce");
 
-        // shards needs pierce 1 (met); twin needs shards 2
+        // shards: 3 fire + 1 earth; it needs pierce 1 (met); twin needs shards 2
+        run.elementOrbs[2] = 2;
         assertEquals(WeaponTree.RESULT_OK, WeaponTree.buy(run, shards));
+        assertEquals(21, run.elementOrbs[0]);
+        assertEquals(1, run.elementOrbs[2]);
         assertEquals(WeaponTree.RESULT_LOCKED, WeaponTree.buy(run, twin));
         assertEquals(WeaponTree.RESULT_OK, WeaponTree.buy(run, shards));
         assertTrue(WeaponTree.unlocked(run, twin));
+        assertEquals(18, run.elementOrbs[0]);
+        assertEquals(0, run.elementOrbs[2]);
 
         // branch ends are bought with orbs of power only
         run.powerOrbs = 0;
@@ -208,7 +215,7 @@ class WeaponTreeTest {
             perBranch[n.branch]++;
             assertFalse(n.socket, "sigil sockets live in the core tree only");
             assertTrue(n.maxLevel >= 1);
-            assertTrue(n.costOrbs > 0 || n.costPower > 0);
+            assertTrue(n.costOwn > 0 || n.costPower > 0);
             assertTrue(n.nameKey.startsWith("weapon.") && n.descKey.startsWith("weapon."));
             if (TreeDef.ROOT.equals(n.parent)) {
                 assertEquals(1, n.tier, n.id + " only tier 1 may hang off the root");
@@ -224,9 +231,11 @@ class WeaponTreeTest {
                 powerEnds++;
                 assertEquals(1, n.maxLevel, n.id + " branch end is a single purchase");
                 assertEquals(1, n.costPower, n.id + " branch end costs an orb of power");
-                assertEquals(0, n.costOrbs);
+                assertEquals(0, n.costOwn);
+                assertFalse(n.hasExtraCost(), n.id);
             } else {
                 assertEquals(0, n.costPower, n.id + " regular nodes cost elemental orbs");
+                assertTrue(n.costOwn > 0, n.id);
             }
             assertTrue(n.stats.length >= 1, n.id + " must grant a stat");
             assertEquals(n.stats.length, n.perLevel.length);

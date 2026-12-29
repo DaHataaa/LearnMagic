@@ -51,6 +51,14 @@ public final class RuneTree {
     public static final String[] BRANCH_NAME_KEYS = {"rune.branch.lance", "rune.branch.trace", "rune.branch.nova"};
     public static final String[] BRANCH_COLORS = {"#ff9a3d", "#f2c66a", "#b596ff"};
 
+    /** No extra elements: the node is paid with own-element orbs only. */
+    private static final int[] NO_EXTRA = {0, 0, 0, 0};
+
+    /** Extra-element price per level: {fire, water, earth, air} fixed element counts. */
+    private static int[] e(int fire, int water, int earth, int air) {
+        return new int[]{fire, water, earth, air};
+    }
+
     /** Static content of the Rune Tree. */
     public static final TreeDef.Def DEF = build();
 
@@ -59,44 +67,44 @@ public final class RuneTree {
 
     private static TreeDef.Def build() {
         TreeDef.Node[] nodes = {
-                // ---- Копьё / Lance: the piercing rune ---------------------------------------
+                // ---- Копьё / Lance: the piercing rune (earth for the edge, air for reach) -----
                 new TreeDef.Node("rune_lance_flight", BRANCH_LANCE, 1, TreeDef.ROOT, 0,
-                        "rune.lance_flight.name", "rune.lance_flight.desc", 4, 2, 0,
+                        "rune.lance_flight.name", "rune.lance_flight.desc", 4, 2, NO_EXTRA, 0,
                         new String[]{ST_LANCE_SPEED}, new float[]{15f}, false, "lance_fast"),
                 new TreeDef.Node("rune_lance_edge", BRANCH_LANCE, 2, "rune_lance_flight", 1,
-                        "rune.lance_edge.name", "rune.lance_edge.desc", 4, 2, 0,
+                        "rune.lance_edge.name", "rune.lance_edge.desc", 4, 2, e(0, 0, 1, 0), 0,
                         new String[]{ST_LANCE_DMG}, new float[]{10f}, false, "lance_tip"),
                 new TreeDef.Node("rune_lance_reach", BRANCH_LANCE, 3, "rune_lance_edge", 2,
-                        "rune.lance_reach.name", "rune.lance_reach.desc", 3, 3, 0,
+                        "rune.lance_reach.name", "rune.lance_reach.desc", 3, 3, e(0, 0, 0, 1), 0,
                         new String[]{ST_LANCE_LIFE}, new float[]{12f}, false, "lance_long"),
                 new TreeDef.Node("rune_lance_fan", BRANCH_LANCE, 4, "rune_lance_reach", 2,
-                        "rune.lance_fan.name", "rune.lance_fan.desc", 1, 0, 1,
+                        "rune.lance_fan.name", "rune.lance_fan.desc", 1, 0, NO_EXTRA, 1,
                         new String[]{ST_TRIPLE_LANCE}, new float[]{1f}, false, "lance_fan"),
-                // ---- Начертание / Tracing: how forgiving and strong the stroke is ----------
+                // ---- Начертание / Tracing: how forgiving the stroke is (water for the flow) --
                 new TreeDef.Node("rune_trace_time", BRANCH_TRACE, 1, TreeDef.ROOT, 0,
-                        "rune.trace_time.name", "rune.trace_time.desc", 4, 2, 0,
+                        "rune.trace_time.name", "rune.trace_time.desc", 4, 2, NO_EXTRA, 0,
                         new String[]{ST_TRACE_TIME}, new float[]{12f}, false, "hourglass"),
                 new TreeDef.Node("rune_trace_ease", BRANCH_TRACE, 2, "rune_trace_time", 1,
-                        "rune.trace_ease.name", "rune.trace_ease.desc", 3, 3, 0,
+                        "rune.trace_ease.name", "rune.trace_ease.desc", 3, 2, e(0, 1, 0, 0), 0,
                         new String[]{ST_EASE}, new float[]{3f}, false, "steady"),
                 new TreeDef.Node("rune_trace_focus", BRANCH_TRACE, 3, "rune_trace_ease", 1,
-                        "rune.trace_focus.name", "rune.trace_focus.desc", 3, 3, 0,
+                        "rune.trace_focus.name", "rune.trace_focus.desc", 3, 3, e(0, 1, 0, 0), 0,
                         new String[]{ST_FOCUS}, new float[]{6f}, false, "focus"),
                 new TreeDef.Node("rune_trace_perfect", BRANCH_TRACE, 4, "rune_trace_focus", 2,
-                        "rune.trace_perfect.name", "rune.trace_perfect.desc", 1, 0, 1,
+                        "rune.trace_perfect.name", "rune.trace_perfect.desc", 1, 0, NO_EXTRA, 1,
                         new String[]{ST_PERFECT}, new float[]{1f}, false, "perfect"),
-                // ---- Кольцо / Nova: the ring around the hero ---------------------------------
+                // ---- Кольцо / Nova: the ring around the hero (earth for impact, air for knock) --
                 new TreeDef.Node("rune_nova_girth", BRANCH_NOVA, 1, TreeDef.ROOT, 0,
-                        "rune.nova_girth.name", "rune.nova_girth.desc", 4, 2, 0,
+                        "rune.nova_girth.name", "rune.nova_girth.desc", 4, 2, NO_EXTRA, 0,
                         new String[]{ST_NOVA_RADIUS}, new float[]{10f}, false, "nova_ring"),
                 new TreeDef.Node("rune_nova_hit", BRANCH_NOVA, 2, "rune_nova_girth", 1,
-                        "rune.nova_hit.name", "rune.nova_hit.desc", 4, 2, 0,
+                        "rune.nova_hit.name", "rune.nova_hit.desc", 4, 2, e(0, 0, 1, 0), 0,
                         new String[]{ST_NOVA_DMG}, new float[]{12f}, false, "impact"),
                 new TreeDef.Node("rune_nova_knock", BRANCH_NOVA, 3, "rune_nova_hit", 2,
-                        "rune.nova_knock.name", "rune.nova_knock.desc", 3, 3, 0,
+                        "rune.nova_knock.name", "rune.nova_knock.desc", 3, 3, e(0, 0, 0, 1), 0,
                         new String[]{ST_NOVA_KNOCK}, new float[]{25f}, false, "push"),
                 new TreeDef.Node("rune_nova_second", BRANCH_NOVA, 4, "rune_nova_knock", 2,
-                        "rune.nova_second.name", "rune.nova_second.desc", 1, 0, 1,
+                        "rune.nova_second.name", "rune.nova_second.desc", 1, 0, NO_EXTRA, 1,
                         new String[]{ST_SECOND_NOVA}, new float[]{1f}, false, "double_ring"),
         };
         return new TreeDef.Def("runes", "tree.tab.runes", "rune.title", "rune.summary", "rune.summary.hint",

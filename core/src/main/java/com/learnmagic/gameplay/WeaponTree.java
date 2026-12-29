@@ -51,6 +51,14 @@ public final class WeaponTree {
     public static final String[] BRANCH_NAME_KEYS = {"weapon.branch.bolts", "weapon.branch.blasts", "weapon.branch.grip"};
     public static final String[] BRANCH_COLORS = {"#ff9a3d", "#f2c66a", "#b596ff"};
 
+    /** No extra elements: the node is paid with own-element orbs only. */
+    private static final int[] NO_EXTRA = {0, 0, 0, 0};
+
+    /** Extra-element price per level: {fire, water, earth, air} fixed element counts. */
+    private static int[] e(int fire, int water, int earth, int air) {
+        return new int[]{fire, water, earth, air};
+    }
+
     /** Static content of the Weapon Tree. */
     public static final TreeDef.Def DEF = build();
 
@@ -59,44 +67,44 @@ public final class WeaponTree {
 
     private static TreeDef.Def build() {
         TreeDef.Node[] nodes = {
-                // ---- Снаряды / Bolts: projectile spells --------------------------------------
+                // ---- Снаряды / Bolts: projectile spells (air for flight, earth for shards) ----
                 new TreeDef.Node("bolt_swift", BRANCH_BOLTS, 1, TreeDef.ROOT, 0,
-                        "weapon.bolt_swift.name", "weapon.bolt_swift.desc", 4, 2, 0,
+                        "weapon.bolt_swift.name", "weapon.bolt_swift.desc", 4, 2, NO_EXTRA, 0,
                         new String[]{ST_PROJ_SPEED}, new float[]{12f}, false, "streak"),
                 new TreeDef.Node("bolt_pierce", BRANCH_BOLTS, 2, "bolt_swift", 1,
-                        "weapon.bolt_pierce.name", "weapon.bolt_pierce.desc", 2, 3, 0,
+                        "weapon.bolt_pierce.name", "weapon.bolt_pierce.desc", 2, 2, e(0, 0, 0, 1), 0,
                         new String[]{ST_PIERCE}, new float[]{1f}, false, "pierce"),
                 new TreeDef.Node("bolt_shards", BRANCH_BOLTS, 3, "bolt_pierce", 1,
-                        "weapon.bolt_shards.name", "weapon.bolt_shards.desc", 3, 3, 0,
+                        "weapon.bolt_shards.name", "weapon.bolt_shards.desc", 3, 3, e(0, 0, 1, 0), 0,
                         new String[]{ST_EXPL_RADIUS}, new float[]{25f}, false, "shards"),
                 new TreeDef.Node("bolt_twin", BRANCH_BOLTS, 4, "bolt_shards", 2,
-                        "weapon.bolt_twin.name", "weapon.bolt_twin.desc", 1, 0, 1,
+                        "weapon.bolt_twin.name", "weapon.bolt_twin.desc", 1, 0, NO_EXTRA, 1,
                         new String[]{ST_SECOND_BOLT}, new float[]{1f}, false, "twin"),
-                // ---- Всполохи / Blasts: blast spells -----------------------------------------
+                // ---- Всполохи / Blasts: blast spells (air for reach, earth for force) ---------
                 new TreeDef.Node("blast_wide", BRANCH_BLASTS, 1, TreeDef.ROOT, 0,
-                        "weapon.blast_wide.name", "weapon.blast_wide.desc", 4, 2, 0,
+                        "weapon.blast_wide.name", "weapon.blast_wide.desc", 4, 2, NO_EXTRA, 0,
                         new String[]{ST_BLAST_RADIUS}, new float[]{5f}, false, "wide"),
                 new TreeDef.Node("blast_range", BRANCH_BLASTS, 2, "blast_wide", 1,
-                        "weapon.blast_range.name", "weapon.blast_range.desc", 4, 2, 0,
+                        "weapon.blast_range.name", "weapon.blast_range.desc", 4, 2, e(0, 0, 0, 1), 0,
                         new String[]{ST_BLAST_RANGE}, new float[]{10f}, false, "range"),
                 new TreeDef.Node("blast_push", BRANCH_BLASTS, 3, "blast_range", 2,
-                        "weapon.blast_push.name", "weapon.blast_push.desc", 3, 3, 0,
+                        "weapon.blast_push.name", "weapon.blast_push.desc", 3, 3, e(0, 0, 1, 0), 0,
                         new String[]{ST_KNOCKBACK}, new float[]{25f}, false, "push"),
                 new TreeDef.Node("blast_twin", BRANCH_BLASTS, 4, "blast_push", 2,
-                        "weapon.blast_twin.name", "weapon.blast_twin.desc", 1, 0, 1,
+                        "weapon.blast_twin.name", "weapon.blast_twin.desc", 1, 0, NO_EXTRA, 1,
                         new String[]{ST_SECOND_BLAST}, new float[]{1f}, false, "twin_blast"),
-                // ---- Хватка / Grip: how the casts are delivered -------------------------------
+                // ---- Хватка / Grip: how the casts are delivered (earth for weight, air for spark) --
                 new TreeDef.Node("grip_quick", BRANCH_GRIP, 1, TreeDef.ROOT, 0,
-                        "weapon.grip_quick.name", "weapon.grip_quick.desc", 4, 2, 0,
+                        "weapon.grip_quick.name", "weapon.grip_quick.desc", 4, 2, NO_EXTRA, 0,
                         new String[]{ST_QUICK_DMG}, new float[]{5f}, false, "quick"),
                 new TreeDef.Node("grip_charged", BRANCH_GRIP, 2, "grip_quick", 1,
-                        "weapon.grip_charged.name", "weapon.grip_charged.desc", 4, 2, 0,
+                        "weapon.grip_charged.name", "weapon.grip_charged.desc", 4, 2, e(0, 0, 1, 0), 0,
                         new String[]{ST_CHARGED_DMG}, new float[]{5f}, false, "charge"),
                 new TreeDef.Node("grip_ignite", BRANCH_GRIP, 3, "grip_charged", 2,
-                        "weapon.grip_ignite.name", "weapon.grip_ignite.desc", 3, 3, 0,
+                        "weapon.grip_ignite.name", "weapon.grip_ignite.desc", 3, 3, e(0, 0, 0, 1), 0,
                         new String[]{ST_IGNITE}, new float[]{15f}, false, "flame"),
                 new TreeDef.Node("grip_dash", BRANCH_GRIP, 4, "grip_ignite", 2,
-                        "weapon.grip_dash.name", "weapon.grip_dash.desc", 1, 0, 1,
+                        "weapon.grip_dash.name", "weapon.grip_dash.desc", 1, 0, NO_EXTRA, 1,
                         new String[]{ST_DASH}, new float[]{30f}, false, "dash"),
         };
         return new TreeDef.Def("weapon", "tree.tab.weapon", "weapon.title", "weapon.summary", "weapon.summary.hint",

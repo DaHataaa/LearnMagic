@@ -56,7 +56,8 @@ public final class LearnMagicGame extends Game {
         audio.startAmbience();
         // demo/screenshot autopilot always starts with a clean, unsaved run
         run = RunState.loadOrNew(options.freshRun || (options.demo && !options.keepRun));
-        if (options.giveOrbs > 0) run.elementOrbs[0] += options.giveOrbs;
+        // dev: --giveOrbs N adds N orbs of EVERY element (prices mix own element with small off-element extras)
+        if (options.giveOrbs > 0) for (int i = 0; i < run.elementOrbs.length; i++) run.elementOrbs[i] += options.giveOrbs;
         if (options.givePower > 0) run.powerOrbs += options.givePower;
         String scene = options.scene;
         if (scene == null) scene = options.demo ? "clearing" : run.savedAt;
@@ -91,7 +92,22 @@ public final class LearnMagicGame extends Game {
         updates.cleanupOldJars();
         updates.cleanupStaleParts();
         // automatic update check on normal launches; dev runs (demo / screenshots / autoClose) stay offline
-        boolean quiet = options.demo || options.screenshot != null || options.autoClose > 0f;
+        if (options.fakeUpdate != null && !options.fakeUpdate.isEmpty()) {
+            // dev/screenshot helper: show the update window as if this version were published (no network)
+            String v = options.fakeUpdate;
+            String notes = loc.t("update.demoNotes");
+            updates.latest = new UpdateManager.Release("v" + v, v, "Learn Magic " + v, notes,
+                    "LearnMagic-" + v + ".jar", "", 48_500_000L);
+            updates.noticeTimer = 10f;
+            if (options.fakeUpdateReady) {
+                updates.state = UpdateManager.S_DOWNLOADED;
+                updates.downloadedPath = "D:\\Games\\LearnMagic\\LearnMagic-" + v + ".jar";
+                updates.downloaded = 48_500_000L;
+            } else {
+                updates.state = UpdateManager.S_AVAILABLE;
+            }
+        }
+        boolean quiet = options.demo || options.screenshot != null || options.autoClose > 0f || options.fakeUpdate != null;
         if (!quiet) updates.checkAsync(false);
         if (options.openUpdates) updateOverlay.open();
         Gdx.app.log("LearnMagic", AppInfo.NAME + " " + AppInfo.VERSION + ": " + data.elements.size() + " elements, "

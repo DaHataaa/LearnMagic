@@ -48,6 +48,8 @@ public final class Arena {
         public float x;
         public float y;
         public String kind;
+        /** Seconds until the spot grows a new orb (0 = orb is waiting on the ground). */
+        public float timer;
     }
 
     public final int[][] ground = new int[COLS][ROWS];
@@ -128,17 +130,20 @@ public final class Arena {
     }
 
     private void buildItemSpots() {
-        // offsets from the central circle keep the layout identical if the arena is resized again
+        // offsets from the central circle keep the layout identical if the arena is resized again.
+        // The hero's own element (fire) is the most common drop; the other three elements grow
+        // at a handful of spots so off-element prices of the trees can be paid.
         addItem(centerX - 330f, centerY + 112f, "fire");
         addItem(centerX + 330f, centerY + 116f, "fire");
         addItem(centerX - 338f, centerY - 108f, "fire");
         addItem(centerX + 322f, centerY - 128f, "fire");
-        addItem(centerX - 176f, centerY + 172f, "fire");
-        addItem(centerX + 160f, centerY - 192f, "fire");
-        addItem(centerX - 366f, centerY + 8f, "fire");
-        addItem(centerX + 360f, centerY + 14f, "fire");
+        addItem(centerX - 176f, centerY + 172f, "water");
+        addItem(centerX + 160f, centerY - 192f, "water");
+        addItem(centerX - 366f, centerY + 8f, "earth");
+        addItem(centerX + 360f, centerY + 14f, "earth");
         addItem(centerX, centerY + 214f, "power");
-        addItem(centerX - 128f, centerY - 196f, "fire");
+        addItem(centerX - 128f, centerY - 196f, "air");
+        addItem(centerX + 140f, centerY + 186f, "air");
     }
 
     private void addItem(float x, float y, String kind) {

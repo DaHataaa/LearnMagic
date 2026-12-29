@@ -12,6 +12,7 @@ import com.learnmagic.data.GameData;
 import com.learnmagic.data.RuneDef;
 import com.learnmagic.data.SpellDef;
 import com.learnmagic.gameplay.RuneMatcher;
+import com.learnmagic.gameplay.TreeDef;
 import com.learnmagic.gfx.Art;
 import com.learnmagic.gfx.Colors;
 import com.learnmagic.gfx.Draw;
@@ -46,6 +47,57 @@ public final class Hud {
         drawOrbPanel(batch, run, selectedElementId, time);
         batch.setColor(Color.WHITE);
     }
+
+    // =========================================================================
+    // Global "Trees" button (top-left in town / interiors, under the HP/MP panel in combat)
+    // =========================================================================
+
+    public static final float TREE_BTN_W = 94f, TREE_BTN_H = 26f;
+
+    /** Logical HUD rect {x, y, w, h} of the trees button; {@code sandbox} moves it under the HP/MP panel. */
+    public float[] treeButtonRect(float viewWidth, boolean sandbox) {
+        return new float[]{10f, sandbox ? 275f : 324f, TREE_BTN_W, TREE_BTN_H};
+    }
+
+    public boolean treeButtonHover(float mx, float my, float viewWidth, boolean sandbox) {
+        float[] r = treeButtonRect(viewWidth, sandbox);
+        return mx >= r[0] && mx <= r[0] + r[2] && my >= r[1] && my <= r[1] + r[3];
+    }
+
+    /**
+     * The always-available entry point to the progression trees and the battle loadout:
+     * a small dark pill with a golden mini-tree icon. It only lights up on hover; a pulsing
+     * ember dot appears when at least one tree node can be bought right now.
+     */
+    public void drawTreeButton(SpriteBatch batch, Loc loc, RunState run, float viewWidth, boolean sandbox, boolean hover, float time) {
+        this.W = viewWidth;
+        float[] r = treeButtonRect(viewWidth, sandbox);
+        float x = r[0], y = r[1], w = r[2], h = r[3];
+        Draw.rect(batch, art.white, x, y, w, h, tmp.set(0.075f, 0.06f, 0.09f, hover ? 0.95f : 0.86f));
+        Draw.frame(batch, art.white, x, y, w, h, 1f,
+                hover ? tmp.set(1f, 0.86f, 0.52f, 0.95f) : tmp.set(0.78f, 0.66f, 0.48f, 0.5f));
+        if (hover) Draw.rect(batch, art.white, x + 3f, y + h - 5f, w - 6f, 1f, tmp.set(1f, 0.9f, 0.66f, 0.35f));
+        // mini tree: a golden root with three branch nodes (ember, gold, violet)
+        float ix = x + 15f, iy = y + h * 0.5f - 1f;
+        Draw.pixelLine(batch, art.white, ix, iy - 3f, ix - 5.5f, iy + 4.5f, 1, tmp.set(1f, 0.66f, 0.32f, 0.9f));
+        Draw.pixelLine(batch, art.white, ix, iy - 3f, ix + 5.5f, iy + 3.5f, 1, tmp.set(0.82f, 0.7f, 1f, 0.9f));
+        Draw.pixelLine(batch, art.white, ix, iy - 3f, ix + 0.5f, iy + 6.5f, 1, tmp.set(0.96f, 0.82f, 0.5f, 0.9f));
+        Draw.filledCircle(batch, art.white, ix, iy - 4f, 2.6f, tmp.set(1f, 0.86f, 0.52f, 1f));
+        Draw.filledCircle(batch, art.white, ix - 6f, iy + 5f, 2f, tmp.set(1f, 0.6f, 0.28f, 1f));
+        Draw.filledCircle(batch, art.white, ix + 0.5f, iy + 7f, 2.2f, tmp.set(1f, 0.86f, 0.52f, 1f));
+        Draw.filledCircle(batch, art.white, ix + 6f, iy + 4f, 2f, tmp.set(0.78f, 0.62f, 1f, 1f));
+        Draw.rect(batch, art.white, Math.round(ix) - 1, Math.round(iy - 5f), 2f, 2f, tmp.set(1f, 0.98f, 0.86f, 0.9f));
+        text(batch, fonts.small, loc.t("hud.trees"), x + 28f, y + h - 7f,
+                hover ? tmp.set(1f, 0.94f, 0.78f, 1f) : tmp.set(0.94f, 0.87f, 0.74f, 0.96f), true);
+        if (TreeDef.anyTreeAffordable(run)) {
+            float p = 0.62f + 0.38f * MathUtils.sin(time * 4.6f);
+            float dx = x + w - 10f, dy = y + h * 0.5f;
+            Draw.filledCircle(batch, art.white, dx, dy, 4.4f, tmp.set(0.06f, 0.05f, 0.07f, 0.95f));
+            Draw.filledCircle(batch, art.white, dx, dy, 3.1f, tmp.set(1f, 0.84f, 0.48f, p));
+        }
+        batch.setColor(Color.WHITE);
+    }
+
 
     public void draw(SpriteBatch batch, SandboxWorld w, Color flashRgba, float viewWidth) {
         this.W = viewWidth;
@@ -103,27 +155,31 @@ public final class Hud {
     public void drawPause(SpriteBatch batch, Loc loc, float viewWidth, boolean showJournal, String updateBadge) {
         this.W = viewWidth;
         Draw.rect(batch, art.white, 0, 0, W, H, tmp.set(0.025f, 0.02f, 0.04f, 0.66f));
-        float pw = 340f;
-        float ph = showJournal ? 262f : 210f;
+        float pw = 392f;
+        // title + divider + one body line per entry + version caption at the bottom
+        int lines = showJournal ? 6 : 5;
+        float ph = 78f + lines * 29f + 22f;
         float px = Math.round(W * 0.5f - pw * 0.5f);
         float py = Math.round(H * 0.5f - ph * 0.5f);
-        Draw.rect(batch, art.white, px, py, pw, ph, tmp.set(0.06f, 0.048f, 0.08f, 0.93f));
+        Draw.rect(batch, art.white, px, py, pw, ph, tmp.set(0.06f, 0.048f, 0.08f, 0.94f));
         Draw.frame(batch, art.white, px, py, pw, ph, 1f, tmp.set(0.9f, 0.72f, 0.46f, 0.45f));
         Draw.rect(batch, art.white, px + 1, py + ph - 2, pw - 2, 1f, tmp.set(1f, 0.9f, 0.72f, 0.1f));
 
-        textCentered(batch, fonts.title, loc.t("pause.title"), W * 0.5f, py + ph - 22f, tmp.set(0.98f, 0.86f, 0.64f, 1f), true);
-        Draw.rect(batch, art.white, W * 0.5f - 40f, py + ph - 54f, 80f, 1f, tmp.set(0.9f, 0.72f, 0.46f, 0.35f));
-        textCentered(batch, fonts.body, loc.t("pause.resume"), W * 0.5f, py + ph - 68f, tmp.set(0.96f, 0.9f, 0.82f, 0.95f), true);
-        textCentered(batch, fonts.body, loc.t("pause.lang"), W * 0.5f, py + ph - 96f, tmp.set(0.96f, 0.9f, 0.82f, 0.95f), true);
-        textCentered(batch, fonts.body, loc.t("pause.quit"), W * 0.5f, py + ph - 124f, tmp.set(0.82f, 0.76f, 0.74f, 0.9f), true);
+        textCentered(batch, fonts.title, loc.t("pause.title"), W * 0.5f, py + ph - 18f, tmp.set(0.98f, 0.86f, 0.64f, 1f), true);
+        Draw.rect(batch, art.white, W * 0.5f - 48f, py + ph - 52f, 96f, 1f, tmp.set(0.9f, 0.72f, 0.46f, 0.35f));
+        int row = 0;
+        float top = py + ph - 68f;
+        textCentered(batch, fonts.body, loc.t("pause.resume"), W * 0.5f, top - row++ * 29f, tmp.set(0.96f, 0.9f, 0.82f, 0.95f), true);
+        textCentered(batch, fonts.body, loc.t("pause.tree"), W * 0.5f, top - row++ * 29f, tmp.set(1f, 0.9f, 0.64f, 1f), true);
+        textCentered(batch, fonts.body, loc.t("pause.lang"), W * 0.5f, top - row++ * 29f, tmp.set(0.96f, 0.9f, 0.82f, 0.95f), true);
         if (showJournal) {
-            textCentered(batch, fonts.body, loc.t("pause.journal"), W * 0.5f, py + ph - 152f, tmp.set(0.96f, 0.9f, 0.82f, 0.95f), true);
-            textCentered(batch, fonts.body, loc.t("pause.tree"), W * 0.5f, py + ph - 180f, tmp.set(0.96f, 0.9f, 0.82f, 0.95f), true);
+            textCentered(batch, fonts.body, loc.t("pause.journal"), W * 0.5f, top - row++ * 29f, tmp.set(0.96f, 0.9f, 0.82f, 0.95f), true);
         }
+        textCentered(batch, fonts.body, loc.t("pause.quit"), W * 0.5f, top - row++ * 29f, tmp.set(0.84f, 0.78f, 0.76f, 0.92f), true);
         String upd = loc.t("pause.updates") + (updateBadge != null ? "  ·  " + updateBadge : "");
-        textCentered(batch, fonts.body, upd, W * 0.5f, py + ph - (showJournal ? 208f : 152f),
+        textCentered(batch, fonts.body, upd, W * 0.5f, top - row++ * 29f,
                 updateBadge != null ? tmp.set(1f, 0.86f, 0.56f, 1f) : tmp.set(0.96f, 0.9f, 0.82f, 0.95f), true);
-        textCentered(batch, fonts.tiny, "Learn Magic  v" + com.learnmagic.core.AppInfo.VERSION, W * 0.5f, py + 12f,
+        textCentered(batch, fonts.tiny, "Learn Magic  v" + com.learnmagic.core.AppInfo.VERSION, W * 0.5f, py + 11f,
                 tmp.set(0.56f, 0.53f, 0.58f, 0.9f), false);
         batch.setColor(Color.WHITE);
     }

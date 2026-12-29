@@ -21,7 +21,7 @@ import java.util.Locale;
  * small "update available" corner banner.
  */
 public final class UpdateOverlay {
-    private static final float PH = 250f;
+    private static final float PH = 266f;
     private static final int P_NONE = 0, P_CHECK = 1, P_DOWNLOAD = 2, P_RESTART = 3;
 
     private static final Color CREAM = Colors.hex("#f1e6d2");
@@ -204,14 +204,14 @@ public final class UpdateOverlay {
         Draw.frame(batch, white, px, py, pw, PH, 1f, tmp.set(0.9f, 0.72f, 0.46f, 0.55f));
         Draw.rect(batch, white, px + 1f, py + PH - 2f, pw - 2f, 1f, tmp.set(1f, 0.9f, 0.72f, 0.1f));
 
-        ctext(batch, game.fonts.title, game.loc.t("update.title"), px + pw * 0.5f, py + PH - 14f, tmp.set(1f, 0.86f, 0.56f, 1f), true);
+        ctext(batch, game.fonts.title, game.loc.t("update.title"), px + pw * 0.5f, py + PH - 12f, tmp.set(1f, 0.86f, 0.56f, 1f), true);
         ctext(batch, game.fonts.small, game.loc.f("update.installed", u != null ? u.currentVersion() : AppInfo.VERSION),
-                px + pw * 0.5f, py + PH - 40f, tmp.set(0.72f, 0.68f, 0.7f, 0.9f), false);
-        Draw.rect(batch, white, px + 16f, py + PH - 52f, pw - 32f, 1f, tmp.set(0.9f, 0.72f, 0.46f, 0.25f));
+                px + pw * 0.5f, py + PH - 42f, tmp.set(0.72f, 0.68f, 0.7f, 0.9f), false);
+        Draw.rect(batch, white, px + 16f, py + PH - 60f, pw - 32f, 1f, tmp.set(0.9f, 0.72f, 0.46f, 0.25f));
 
         float cx = px + pw * 0.5f;
         float textX = px + 24f, textW = pw - 48f;
-        float cy = py + PH - 70f;
+        float cy = py + PH - 78f;
         int state = u != null ? u.state : UpdateManager.S_IDLE;
         String headline;
         Color headCol;
@@ -327,7 +327,7 @@ public final class UpdateOverlay {
             cy -= 16f;
         }
         if (state != UpdateManager.S_DOWNLOADED) {
-            ctext(batch, game.fonts.tiny, game.loc.t("update.repo"), cx, py + 48f, tmp.set(0.56f, 0.53f, 0.58f, 0.9f), false);
+            ctext(batch, game.fonts.tiny, game.loc.t("update.repo"), cx, py + 54f, tmp.set(0.56f, 0.53f, 0.58f, 0.9f), false);
         }
 
         // ---- buttons

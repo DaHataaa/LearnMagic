@@ -23,6 +23,7 @@ import com.learnmagic.core.LearnMagicGame;
 import com.learnmagic.core.RunState;
 import com.learnmagic.data.SpellDef;
 import com.learnmagic.data.SpellStage;
+import com.learnmagic.gameplay.Loadout;
 import com.learnmagic.gameplay.PlayerMods;
 import com.learnmagic.engine.Light2D;
 import com.learnmagic.engine.SceneRenderer;
@@ -221,6 +222,11 @@ public final class InteriorScreen extends ScreenAdapter {
         windowedWidth = options.windowWidth;
         windowedHeight = options.windowHeight;
         ensureCleanWindowedSize();
+        // the training hall is a practice room: entering it starts practice at the dummy right away
+        // (Esc or "Закончить" ends practice; leaving and re-entering starts it again)
+        if ("training".equals(id) && !options.devJournal && !options.openUpdates && !options.openPaused) {
+            startTraining();
+        }
     }
 
     @Override
@@ -302,7 +308,7 @@ public final class InteriorScreen extends ScreenAdapter {
             updateCamera(dt);
             updateMouseCoords();
             if (training) {
-                updateTraining(dt);
+                if (updateTraining(dt)) return; // the trees button already switched the screen
             } else {
                 if (updateDialog(dt)) return; // opened the shop
                 handleDialogueKeys();
@@ -376,7 +382,10 @@ public final class InteriorScreen extends ScreenAdapter {
         hudCam.update();
         batch.setProjectionMatrix(hudCam.combined);
         batch.begin();
-        if (!journalOpen) hud.drawOrbsOnly(batch, game.run, game.run.elementId, wallTime, viewWidth);
+        if (!journalOpen) {
+            hud.drawOrbsOnly(batch, game.run, game.run.elementId, wallTime, viewWidth);
+            if (!book.isOpen()) hud.drawTreeButton(batch, game.loc, game.run, viewWidth, false, treeButtonHover(), wallTime);
+        }
         if (book.isOpen()) {
             book.draw(batch, game, game.art.white, viewWidth, mouseLogicalX, mouseLogicalY, wallTime);
         } else if (journalOpen) {
@@ -396,7 +405,7 @@ public final class InteriorScreen extends ScreenAdapter {
             game.updateOverlay.draw(batch, game.art.white, viewWidth);
             game.updateOverlay.drawCursor(batch, game.art.white);
         } else {
-            if (game.updateOverlay.bannerVisible()) game.updateOverlay.drawBanner(batch, game.art.white, 10f, 350f);
+            if (game.updateOverlay.bannerVisible()) game.updateOverlay.drawBanner(batch, game.art.white, 10f, 320f);
             drawCursor(batch);
         }
         batch.end();
@@ -602,6 +611,14 @@ public final class InteriorScreen extends ScreenAdapter {
         hoverNpc = null;
         hoverExit = false;
         hoverRing = false;
+        if (hud.treeButtonHover(mouseLogicalX, mouseLogicalY, viewWidth, false)) {
+            // the HUD trees button swallows the pointer: no world target / tooltip underneath it
+            if (clicked) {
+                openTree();
+                return true;
+            }
+            return false;
+        }
         for (int i = map.npcs.size - 1; i >= 0; i--) {
             InteriorMap.Npc n = map.npcs.get(i);
             if (mouseWorldX > n.x - 10f && mouseWorldX < n.x + 10f && mouseWorldY > n.y - 4f && mouseWorldY < n.y + 22f) {
@@ -1223,9 +1240,9 @@ public final class InteriorScreen extends ScreenAdapter {
         if (paused || journalOpen) active = false;
         else if (book.isOpen()) active = book.chapterAt(mouseLogicalX, mouseLogicalY, viewWidth) >= 0
                 || book.isOverClose(mouseLogicalX, mouseLogicalY, viewWidth);
-        else if (training) active = trainingUiHover();
+        else if (training) active = trainingUiHover() || treeButtonHover();
         else if (dialogue.isOpen()) active = dialogue.isChoosing() && dialogue.hoverOption(game, mouseLogicalX, mouseLogicalY, viewWidth) >= 0;
-        else active = hoverInRange();
+        else active = hoverInRange() || treeButtonHover();
         Color hi = active ? CUR_HI_ACTIVE : CUR_HI;
         Color fill = active ? CUR_FILL_ACTIVE : CUR_FILL;
         Color shade = active ? CUR_SHADE_ACTIVE : CUR_SHADE;
@@ -1290,6 +1307,24 @@ public final class InteriorScreen extends ScreenAdapter {
     // Training dummy practice (training hall): cast real spells at the dummy
     // =========================================================================
 
+    /** Spells available in practice: the battle loadout picked for slots 1-2 (repaired against data order). */
+    private String[] trainSpellIds() {
+        return Loadout.spellIds(game.run, game.data);
+    }
+
+    private int trainSpellCount() {
+        int n = 0;
+        for (String id : trainSpellIds()) if (id != null) n++;
+        return n;
+    }
+
+    /** Spell of practice chip {@code slot} (0/1), or null when the slot is empty. */
+    private SpellDef trainSpellDef(int slot) {
+        String[] ids = trainSpellIds();
+        if (slot < 0 || slot >= ids.length || ids[slot] == null) return null;
+        return game.data.spell(ids[slot]);
+    }
+
     private void startTraining() {
         training = true;
         noticeTimer = 0f;
@@ -1326,19 +1361,19 @@ public final class InteriorScreen extends ScreenAdapter {
     }
 
     private float[] trainPanelRect() {
-        float pw = Math.min(560f, viewWidth - 36f);
+        float pw = Math.min(600f, viewWidth - 36f);
         float px = Math.round(viewWidth * 0.5f - pw * 0.5f);
-        return new float[]{px, 8f, pw, 84f};
+        return new float[]{px, 8f, pw, 86f};
     }
 
     private float[] trainEndRect() {
         float[] p = trainPanelRect();
-        return new float[]{p[0] + p[2] - 124f, p[1] + 36f, 112f, 24f};
+        return new float[]{p[0] + p[2] - 160f, p[1] + 36f, 148f, 26f};
     }
 
     private float[] trainChipRect(int i) {
         float[] p = trainPanelRect();
-        return new float[]{p[0] + 12f + i * 152f, p[1] + 36f, 144f, 24f};
+        return new float[]{p[0] + 12f + i * 182f, p[1] + 36f, 174f, 26f};
     }
 
     private boolean inRect(float mx, float my, float[] r) {
@@ -1348,7 +1383,7 @@ public final class InteriorScreen extends ScreenAdapter {
     private boolean trainingUiHover() {
         if (!training) return false;
         if (inRect(mouseLogicalX, mouseLogicalY, trainEndRect())) return true;
-        for (int i = 0; i < Math.min(2, game.data.spells.size()); i++) {
+        for (int i = 0; i < 2 && trainSpellDef(i) != null; i++) {
             if (inRect(mouseLogicalX, mouseLogicalY, trainChipRect(i))) return true;
         }
         return false;
@@ -1361,14 +1396,21 @@ public final class InteriorScreen extends ScreenAdapter {
                 && mouseLogicalY >= p[1] - 12f && mouseLogicalY <= p[1] + p[3] + 8f;
     }
 
-    private void updateTraining(float dt) {
+    /** True when the global trees button is hovered and clickable right now. */
+    private boolean treeButtonHover() {
+        return !paused && !journalOpen && !book.isOpen() && !dialogue.isOpen() && !game.updateOverlay.isOpen()
+                && hud.treeButtonHover(mouseLogicalX, mouseLogicalY, viewWidth, false);
+    }
+
+    /** Returns true when the trees button was clicked and the screen was switched. */
+    private boolean updateTraining(float dt) {
         trainCooldown = Math.max(0f, trainCooldown - dt);
         trainMana = Math.min(trainMaxMana, trainMana + 11f * dt);
         if (trainFlash > 0f) trainFlash -= dt;
 
         if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_1) || Gdx.input.isKeyJustPressed(Input.Keys.NUMPAD_1)) trainSpell = 0;
         if ((Gdx.input.isKeyJustPressed(Input.Keys.NUM_2) || Gdx.input.isKeyJustPressed(Input.Keys.NUMPAD_2))
-                && game.data.spells.size() > 1) trainSpell = 1;
+                && trainSpellDef(1) != null) trainSpell = 1;
 
         boolean lmb = Gdx.input.isButtonPressed(Input.Buttons.LEFT);
         boolean rmb = Gdx.input.isButtonPressed(Input.Buttons.RIGHT);
@@ -1377,13 +1419,17 @@ public final class InteriorScreen extends ScreenAdapter {
         prevLmb = lmb && !scriptedClickFrame;
         prevRmb = rmb;
         scriptedClickFrame = false;
-        int spells = Math.min(2, game.data.spells.size());
+        int spells = trainSpellCount();
         boolean overHud = mouseLogicalX >= viewWidth - 225f && mouseLogicalY >= 306f; // orb HUD at the top right
 
         if (lmbClick) {
+            if (hud.treeButtonHover(mouseLogicalX, mouseLogicalY, viewWidth, false)) {
+                openTree();
+                return true;
+            }
             if (inRect(mouseLogicalX, mouseLogicalY, trainEndRect())) {
                 stopTraining();
-                return;
+                return false;
             }
             for (int i = 0; i < spells; i++) {
                 if (inRect(mouseLogicalX, mouseLogicalY, trainChipRect(i))) {
@@ -1443,17 +1489,19 @@ public final class InteriorScreen extends ScreenAdapter {
                 if (trainSecondHit > 0f) applyDummyHit(trainSecondHit, true);
             }
         }
+        return false;
     }
 
     /** Full charge time of the selected training spell with the Core Tree cast speed bonuses. */
     private float trainFullCharge() {
-        SpellDef sp = game.data.spells.get(Math.max(0, Math.min(game.data.spells.size() - 1, trainSpell)));
+        SpellDef sp = trainSpellDef(trainSpell);
+        if (sp == null) return 0.1f;
         return Math.max(0.05f, sp.charged.chargeTime / trainMods.castSpeedMul());
     }
 
     private void castTrainingSpell(boolean charged, float frac, float aimX, float aimY) {
-        if (trainSpell < 0 || trainSpell >= game.data.spells.size()) return;
-        SpellDef sp = game.data.spells.get(trainSpell);
+        SpellDef sp = trainSpellDef(trainSpell);
+        if (sp == null) return;
         SpellStage st = charged ? sp.charged : sp.quick;
         // the training dummy uses the same build modifiers as the real clearing fight
         float cost = (charged ? st.manaCost * Math.max(0.35f, 0.45f + 0.55f * frac) : st.manaCost) * trainMods.manaCostMul();
@@ -1605,19 +1653,20 @@ public final class InteriorScreen extends ScreenAdapter {
         Draw.rect(batch, game.art.white, px, py, pw, p[3], tmp.set(0.055f, 0.045f, 0.075f, 0.90f));
         Draw.frame(batch, game.art.white, px, py, pw, p[3], 1f, tmp.set(0.9f, 0.72f, 0.46f, 0.48f));
         Draw.rect(batch, game.art.white, px + 1f, py + p[3] - 2f, pw - 2f, 1f, tmp.set(1f, 0.9f, 0.72f, 0.1f));
-        text(batch, game.fonts.tiny, game.loc.t("train.title"), px + 12f, py + 72f, tmp.set(1f, 0.84f, 0.52f, 1f), true);
+        text(batch, game.fonts.small, game.loc.t("train.title"), px + 12f, py + 76f, tmp.set(1f, 0.84f, 0.52f, 1f), true);
 
         // spell chips
-        int spells = Math.min(2, game.data.spells.size());
+        int spells = trainSpellCount();
         for (int i = 0; i < spells; i++) {
-            SpellDef sp = game.data.spells.get(i);
+            SpellDef sp = trainSpellDef(i);
+            if (sp == null) continue;
             float[] r = trainChipRect(i);
             boolean act = i == trainSpell;
             boolean hov = inRect(mx, my, r);
             Draw.rect(batch, game.art.white, r[0], r[1], r[2], r[3], act ? tmp.set(0.17f, 0.125f, 0.14f, 0.94f) : tmp.set(0.085f, 0.07f, 0.11f, 0.82f));
             Draw.frame(batch, game.art.white, r[0], r[1], r[2], r[3], 1f,
                     act ? tmp.set(1f, 0.82f, 0.46f, 0.85f) : (hov ? tmp.set(0.8f, 0.72f, 0.6f, 0.5f) : tmp.set(0.55f, 0.47f, 0.42f, 0.26f)));
-            text(batch, game.fonts.tiny, (i + 1) + " · " + game.loc.t(sp.nameKey), r[0] + 6f, r[1] + r[3] - 6f,
+            text(batch, game.fonts.tiny, (i + 1) + " · " + game.loc.t(sp.nameKey), r[0] + 7f, r[1] + r[3] - 7f,
                     act ? tmp.set(1f, 0.94f, 0.78f, 1f) : tmp.set(0.82f, 0.78f, 0.74f, 0.9f), false);
         }
         // end button
@@ -1625,16 +1674,16 @@ public final class InteriorScreen extends ScreenAdapter {
         boolean eh = inRect(mx, my, er);
         Draw.rect(batch, game.art.white, er[0], er[1], er[2], er[3], tmp.set(0.09f, 0.075f, 0.115f, 0.94f));
         Draw.frame(batch, game.art.white, er[0], er[1], er[2], er[3], 1f, tmp.set(1f, 0.84f, 0.5f, eh ? 0.95f : 0.65f));
-        ctext(batch, game.fonts.small, game.loc.t("train.end"), er[0] + er[2] * 0.5f, er[1] + er[3] - 6f,
+        ctext(batch, game.fonts.small, game.loc.t("train.end"), er[0] + er[2] * 0.5f, er[1] + er[3] - 7f,
                 tmp.set(1f, 0.93f, 0.78f, 1f), false);
 
         // mana bar + stats
         float frac = Math.max(0f, Math.min(1f, trainMana / trainMaxMana));
-        Draw.rect(batch, game.art.white, px + 11f, py + 8f, 122f, 8f, tmp.set(0.03f, 0.025f, 0.045f, 0.95f));
-        Draw.rect(batch, game.art.white, px + 12f, py + 9f, 120f, 6f, tmp.set(0.12f, 0.14f, 0.24f, 1f));
-        if (frac > 0f) Draw.rect(batch, game.art.white, px + 12f, py + 9f, Math.max(1f, 120f * frac), 6f, tmp.set(0.35f, 0.6f, 0.9f, 1f));
-        text(batch, game.fonts.tiny, game.loc.f("train.mana", Math.round(trainMana), Math.round(trainMaxMana)),
-                px + 140f, py + 20f, tmp.set(0.82f, 0.84f, 0.9f, 0.9f), false);
+        Draw.rect(batch, game.art.white, px + 11f, py + 9f, 122f, 9f, tmp.set(0.03f, 0.025f, 0.045f, 0.95f));
+        Draw.rect(batch, game.art.white, px + 12f, py + 10f, 120f, 7f, tmp.set(0.12f, 0.14f, 0.24f, 1f));
+        if (frac > 0f) Draw.rect(batch, game.art.white, px + 12f, py + 10f, Math.max(1f, 120f * frac), 7f, tmp.set(0.35f, 0.6f, 0.9f, 1f));
+        text(batch, game.fonts.small, game.loc.f("train.mana", Math.round(trainMana), Math.round(trainMaxMana)),
+                px + 142f, py + 22f, tmp.set(0.82f, 0.84f, 0.9f, 0.9f), false);
         String stats = game.loc.f("train.stats", Math.round(trainLast), String.format(java.util.Locale.ROOT, "%.1f", trainDps()), Math.round(trainTotal));
         layout.setText(game.fonts.small, stats);
         text(batch, game.fonts.small, stats, px + pw - 12f - layout.width, py + 22f, tmp.set(0.96f, 0.9f, 0.8f, 0.96f), true);

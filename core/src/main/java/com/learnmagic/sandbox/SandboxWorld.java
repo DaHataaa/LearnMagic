@@ -13,6 +13,7 @@ import com.learnmagic.data.GameData;
 import com.learnmagic.data.RuneDef;
 import com.learnmagic.data.SpellDef;
 import com.learnmagic.data.SpellStage;
+import com.learnmagic.gameplay.Loadout;
 import com.learnmagic.gameplay.PlayerMods;
 import com.learnmagic.gameplay.RuneMatcher;
 import com.learnmagic.gameplay.RuneMods;
@@ -207,20 +208,43 @@ public final class SandboxWorld {
         p.dashFxAccum = 0f;
         p.burnFxAccum = 0f;
         p.statuses.clear();
+        // battle loadout picked in the tree screen (slots 1-2 spells, 3-4 runes); repaired from data order
         p.spells.clear();
-        p.spells.add("fire_spark");
-        p.spells.add("fire_bloom");
+        for (String id : Loadout.spellIds(run, data)) if (id != null) p.spells.add(id);
         p.runes.clear();
-        p.runes.add("rune_ember_lance");
-        p.runes.add("rune_cinder_ring");
+        for (String id : Loadout.runeIds(run, data)) if (id != null) p.runes.add(id);
 
         aimX = p.pos.x + 40f;
         aimY = p.pos.y + 10f;
 
         createPacks();
 
-        for (Arena.ItemSpot s : arena.itemSpots) {
-            spawnOrb(s.x, s.y, s.kind, 0f, 0f);
+        for (int i = 0; i < arena.itemSpots.size; i++) {
+            arena.itemSpots.get(i).timer = 0f;
+            spawnSpotOrb(i);
+        }
+    }
+
+    /** Seconds until a collected floor orb regrows; the orb of power takes much longer. */
+    public static final float SPOT_RESPAWN = 22f;
+    public static final float POWER_SPOT_RESPAWN = 75f;
+
+    private void spawnSpotOrb(int index) {
+        Arena.ItemSpot s = arena.itemSpots.get(index);
+        Orb o = spawnOrb(s.x, s.y, s.kind, 0f, 0f);
+        if (o != null) o.spot = index;
+    }
+
+    /** Floor spots regrow their orbs after a while, so every element stays obtainable. */
+    private void updateItemSpots(float dt) {
+        for (int i = 0; i < arena.itemSpots.size; i++) {
+            Arena.ItemSpot s = arena.itemSpots.get(i);
+            if (s.timer <= 0f) continue;
+            s.timer -= dt;
+            if (s.timer <= 0f) {
+                s.timer = 0f;
+                spawnSpotOrb(i);
+            }
         }
     }
 
@@ -302,6 +326,7 @@ public final class SandboxWorld {
         updateProjectiles(dt);
         updatePendingBlasts(dt);
         updateOrbs(dt);
+        updateItemSpots(dt);
         updatePacks(dt);
         updateAmbient(dt);
         fx.update(dt);
@@ -1259,8 +1284,8 @@ public final class SandboxWorld {
     // Orbs & packs & ambient life
     // =========================================================================
 
-    private void spawnOrb(float x, float y, String kind, float vx, float vy) {
-        if (orbs.size > 220) return;
+    private Orb spawnOrb(float x, float y, String kind, float vx, float vy) {
+        if (orbs.size > 220) return null;
         Orb o = new Orb();
         o.x = x;
         o.y = y;
@@ -1269,6 +1294,7 @@ public final class SandboxWorld {
         o.kind = kind;
         o.phase = rng.nextFloat() * 6.28f;
         orbs.add(o);
+        return o;
     }
 
     private void updateOrbs(float dt) {
@@ -1310,6 +1336,10 @@ public final class SandboxWorld {
     }
 
     private void collectOrb(Orb o) {
+        if (o.spot >= 0 && o.spot < arena.itemSpots.size) {
+            Arena.ItemSpot s = arena.itemSpots.get(o.spot);
+            s.timer = "power".equals(o.kind) ? POWER_SPOT_RESPAWN : SPOT_RESPAWN;
+        }
         int slot;
         if ("power".equals(o.kind)) {
             run.powerOrbs++;

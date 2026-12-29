@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.HashSet;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -54,34 +55,50 @@ class CoreTreeTest {
 
     @Test
     void buyingRespectsCostsRequirementsAndLimits() {
-        RunState run = new RunState();
-        run.elementOrbs = new int[]{0, 5, 0, 0}; // any element pays; the largest stack is spent first
+        RunState run = new RunState(); // own element = fire
         TreeDef.Node heat = CoreTree.byId("flame_heat");
         TreeDef.Node embers = CoreTree.byId("flame_embers");
         TreeDef.Node blaze = CoreTree.byId("flame_blaze");
         TreeDef.Node socket = CoreTree.byId("socket_flame");
 
+        // only water in stock: Fire Heat needs 2 orbs of the own (fire) element, so nothing happens
+        run.elementOrbs = new int[]{0, 5, 0, 0};
+        assertEquals(CoreTree.RESULT_NO_ORBS, CoreTree.buy(run, heat));
+        assertEquals(0, CoreTree.level(run, "flame_heat"));
+        assertEquals(5, run.totalOrbs());
+
+        run.elementOrbs = new int[]{5, 0, 0, 0};
         assertEquals(CoreTree.RESULT_OK, CoreTree.buy(run, heat));
         assertEquals(1, CoreTree.level(run, "flame_heat"));
-        assertEquals(3, run.totalOrbs());
+        assertEquals(3, run.elementOrbs[0]);
         assertEquals(CoreTree.RESULT_OK, CoreTree.buy(run, heat));
         assertEquals(2, CoreTree.level(run, "flame_heat"));
-        assertEquals(1, run.totalOrbs());
+        assertEquals(1, run.elementOrbs[0]);
         // not enough orbs: nothing changes
         assertEquals(CoreTree.RESULT_NO_ORBS, CoreTree.buy(run, heat));
         assertEquals(2, CoreTree.level(run, "flame_heat"));
-        assertEquals(1, run.totalOrbs());
+        assertEquals(1, run.elementOrbs[0]);
 
-        run.elementOrbs = new int[]{20, 0, 0, 0};
-        // embers needs Heat level 1 (already met)
-        assertTrue(CoreTree.unlocked(run, embers));
+        // 20 fire + 2 air: Embers costs 2 fire + 1 air per level; Blaze 3 fire + 1 air
+        run.elementOrbs = new int[]{20, 0, 0, 2};
+        assertTrue(CoreTree.unlocked(run, embers)); // needs Heat level 1 (already met)
         assertEquals(CoreTree.RESULT_OK, CoreTree.buy(run, embers));
+        assertEquals(18, run.elementOrbs[0]);
+        assertEquals(1, run.elementOrbs[3]);
         // blaze needs Embers level 2: locked at level 1
         assertEquals(CoreTree.RESULT_LOCKED, CoreTree.buy(run, blaze));
+        assertEquals(19, run.totalOrbs(), "nothing was spent by the locked attempt");
         assertEquals(CoreTree.RESULT_OK, CoreTree.buy(run, embers));
+        assertEquals(16, run.elementOrbs[0]);
+        assertEquals(0, run.elementOrbs[3]);
         assertTrue(CoreTree.unlocked(run, blaze));
+        // the air is gone: Blaze cannot be bought even though there is plenty of fire
+        assertEquals(CoreTree.RESULT_NO_ORBS, CoreTree.buy(run, blaze));
+        assertEquals(16, run.elementOrbs[0]);
+        run.elementOrbs[3] = 1;
         assertEquals(CoreTree.RESULT_OK, CoreTree.buy(run, blaze));
-        assertEquals(20 - 4 - 3, run.totalOrbs());
+        assertEquals(13, run.elementOrbs[0]);
+        assertEquals(0, run.elementOrbs[3]);
 
         // Heat caps at level 4 and a blocked purchase never spends
         assertEquals(CoreTree.RESULT_OK, CoreTree.buy(run, heat));
@@ -106,9 +123,59 @@ class CoreTreeTest {
     }
 
     @Test
+    void pricesAreMostlyOwnElementWithThematicExtras() {
+        RunState fire = new RunState(); // own element = fire
+        TreeDef.Node heat = CoreTree.byId("flame_heat");
+        TreeDef.Node embers = CoreTree.byId("flame_embers");
+        assertArrayEquals(new int[]{2, 0, 0, 0}, TreeDef.costVector(fire, heat), "tier-1 Heat is pure own element");
+        assertFalse(heat.hasExtraCost());
+        assertArrayEquals(new int[]{2, 0, 0, 1}, TreeDef.costVector(fire, embers), "Embers adds 1 air per level");
+        assertTrue(embers.hasExtraCost());
+        assertEquals(3, TreeDef.totalElementCost(fire, embers));
+
+        // choosing another element moves the "own" part of every regular price
+        RunState water = new RunState();
+        water.elementId = "water";
+        assertEquals(1, water.elementIndex());
+        assertEquals(1, TreeDef.ownIndex(water));
+        assertArrayEquals(new int[]{0, 2, 0, 0}, TreeDef.costVector(water, heat));
+        assertArrayEquals(new int[]{0, 2, 0, 1}, TreeDef.costVector(water, embers));
+        // and it is really paid in water: 2 water buys Heat, air is not touched
+        water.elementOrbs = new int[]{5, 2, 0, 1};
+        assertEquals(TreeDef.RESULT_OK, TreeDef.buy(water, water.coreLevels, heat));
+        assertArrayEquals(new int[]{5, 0, 0, 1}, water.elementOrbs);
+        assertEquals(TreeDef.RESULT_NO_ORBS, TreeDef.buy(water, water.coreLevels, embers), "Embers needs 2 water + 1 air");
+
+        // every regular node of all three trees: own element is the bulk, extras are a small addition
+        boolean sawMixed = false;
+        for (TreeDef.Def d : new TreeDef.Def[]{CoreTree.DEF, WeaponTree.DEF, RuneTree.DEF}) {
+            for (TreeDef.Node n : d.nodes) {
+                if (n.costPower > 0) {
+                    assertEquals(0, n.costOwn, n.id + ": power capstones cost no own orbs");
+                    assertEquals(0, TreeDef.totalElementCost(fire, n), n.id);
+                    assertFalse(n.hasExtraCost(), n.id);
+                    continue;
+                }
+                int extra = 0;
+                for (int v : n.costExtra) extra += v;
+                if (extra > 0) sawMixed = true;
+                assertTrue(n.costOwn > extra, n.id + ": the own element must be the bulk of the price");
+                assertTrue(extra <= 1, n.id + ": at most a little (1 orb) of another element");
+                assertTrue(n.costOwn > 0, n.id + ": regular nodes always cost own-element orbs");
+                int[] vec = TreeDef.costVector(fire, n);
+                assertEquals(n.costOwn, vec[0], n.id);
+                assertEquals(extra, TreeDef.totalElementCost(fire, n) - n.costOwn, n.id);
+                // an off-element price never asks for fire itself (fire is the own element in this check)
+                assertEquals(0, n.costExtra[0], n.id + ": fire is the own element and must not be an extra");
+            }
+        }
+        assertTrue(sawMixed, "several nodes should ask for a little of another element");
+    }
+
+    @Test
     void socketingAndUnsocketingSigils() {
         RunState run = new RunState();
-        run.elementOrbs = new int[]{20, 0, 0, 0};
+        run.elementOrbs = new int[]{20, 0, 0, 5}; // fire + air for Embers / Blaze
         run.powerOrbs = 2;
         SigilData spark = sigil("spark", 10, 4, 6, 3, 8);
         SigilData coil = sigil("coil", 2, -2, 0, 1, 0);
@@ -236,7 +303,7 @@ class CoreTreeTest {
             assertTrue(n.branch >= 0 && n.branch < CoreTree.BRANCHES);
             assertTrue(n.tier >= 1 && n.tier <= 4);
             perBranch[n.branch]++;
-            assertTrue(n.costOrbs > 0 || n.costPower > 0, n.id + " must cost something");
+            assertTrue(n.costOwn > 0 || n.costPower > 0, n.id + " must cost something");
             assertTrue(n.maxLevel >= 1);
             assertTrue(n.nameKey.startsWith("tree.") && n.descKey.startsWith("tree."));
             if (CoreTree.ROOT.equals(n.parent)) {
@@ -252,11 +319,13 @@ class CoreTreeTest {
                 sockets++;
                 assertEquals(1, n.maxLevel);
                 assertEquals(1, n.costPower, "sockets cost orbs of power");
-                assertEquals(0, n.costOrbs);
+                assertEquals(0, n.costOwn);
+                assertFalse(n.hasExtraCost(), n.id + ": sockets cost only an orb of power");
                 assertEquals(0, n.stats.length);
                 assertEquals(4, n.tier, "sockets sit at the branch ends");
             } else {
                 assertEquals(0, n.costPower, "regular nodes cost elemental orbs");
+                assertTrue(n.costOwn > 0, n.id + ": regular nodes cost own-element orbs");
                 assertEquals(n.stats.length, n.perLevel.length);
                 assertTrue(n.stats.length >= 1, n.id + " must grant at least one stat");
                 for (String stat : n.stats) assertTrue(CoreTree.statIndex(stat) >= 0, "unknown stat " + stat);
@@ -281,8 +350,11 @@ class CoreTreeTest {
                 "tree.wallet.power", "tree.sigils.count", "tree.summary", "tree.summary.hint",
                 "tree.branch.flame", "tree.branch.source", "tree.branch.form", "tree.level", "tree.socketType",
                 "tree.socket.desc", "tree.socketActive", "tree.need", "tree.effect.delta", "tree.effect.max",
-                "tree.cost.orbs", "tree.cost.power", "tree.btn.upgrade", "tree.btn.upgradePower", "tree.btn.unlockPower",
-                "tree.btn.max", "tree.btn.locked", "tree.btn.noOrbs", "tree.btn.unsocket", "tree.freeSigils",
+                "tree.cost.label", "tree.cost.mixed", "tree.cost.orbs", "tree.cost.power",
+                "tree.btn.upgrade", "tree.btn.open", "tree.btn.max", "tree.btn.locked", "tree.btn.noOrbs",
+                "tree.btn.unsocket", "tree.freeSigils",
+                "tree.tab.slots", "hud.trees", "slots.title", "slots.learned", "slots.slotSpell", "slots.slotRune",
+                "slots.mana1", "slots.mana2", "slots.inslot", "slots.held", "slots.note", "slots.toast.set",
                 "tree.noFreeSigils", "tree.root.name", "tree.root.desc", "tree.toast.bought", "tree.toast.max",
                 "tree.toast.locked", "tree.toast.noOrbs", "tree.toast.socketed", "tree.toast.unsocketed",
                 "tree.toast.socketTaken", "pause.tree", "act.tree", "prop.runering.name",

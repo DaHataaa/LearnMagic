@@ -51,7 +51,7 @@
       "frames": 4,
       "animFps": 8.0,
       "drawOffsetY": 2.0,
-      "orbType": "fire",
+      "orbType": "air",
       "orbsMin": 1,
       "orbsMax": 2,
       "powerOrbChance": 0.14,
