@@ -9,6 +9,7 @@ import com.learnmagic.core.RunState;
 import com.learnmagic.gameplay.Quests;
 import com.learnmagic.gameplay.SigilData;
 import com.learnmagic.gfx.Colors;
+import com.learnmagic.gfx.PixelText;
 import com.learnmagic.gfx.Draw;
 
 import java.util.ArrayList;
@@ -207,17 +208,6 @@ public final class JournalOverlay {
     }
 
     private void text(SpriteBatch batch, BitmapFont font, String s, float x, float y, Color color, boolean shadow) {
-        if (s == null || s.isEmpty()) return;
-        float rx = Math.round(x);
-        float ry = Math.round(y);
-        if (shadow) {
-            font.setColor(0.04f, 0.03f, 0.06f, color.a * 0.9f);
-            layout.setText(font, s);
-            font.draw(batch, layout, rx + 1f, ry - 1f);
-        }
-        font.setColor(color);
-        layout.setText(font, s);
-        font.draw(batch, layout, rx, ry);
-        font.setColor(Color.WHITE);
+        PixelText.draw(batch, layout, font, s, x, y, color, shadow);
     }
 }

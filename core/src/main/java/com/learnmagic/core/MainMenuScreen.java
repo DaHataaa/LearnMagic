@@ -19,6 +19,7 @@ import com.badlogic.gdx.utils.ScreenUtils;
 import com.learnmagic.data.ElementDef;
 import com.learnmagic.gameplay.Teaching;
 import com.learnmagic.gfx.Colors;
+import com.learnmagic.gfx.PixelText;
 import com.learnmagic.gfx.Draw;
 import com.learnmagic.gfx.Fx;
 import com.learnmagic.gfx.PixelViewport;
@@ -117,6 +118,8 @@ public final class MainMenuScreen extends ScreenAdapter {
     @Override
     public void show() {
         hideSystemCursor();
+        // a click that opened this screen may still be held: never read the same press as a new click
+        prevLmb = Gdx.input.isButtonPressed(Input.Buttons.LEFT);
         viewWidth = viewport.updateToWindow(Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), false);
     }
 
@@ -820,7 +823,6 @@ public final class MainMenuScreen extends ScreenAdapter {
         else border = primary ? tmp.set(0.86f, 0.72f, 0.5f, 0.55f) : tmp.set(0.66f, 0.56f, 0.46f, 0.4f);
         Draw.frame(batch, game.art.white, x, y, w, h, 1f, border);
         if (selected && enabled) {
-            Draw.rect(batch, game.art.white, x + 4f, y + h - 4f, w - 8f, 1f, tmp.set(1f, 0.9f, 0.66f, 0.35f));
             // sparkles on both sides of the selected button
             float p = 0.7f + 0.3f * MathUtils.sin(wallTime * 5f);
             sparkle(x - 13f, y + h * 0.5f, p);
@@ -866,24 +868,11 @@ public final class MainMenuScreen extends ScreenAdapter {
     }
 
     private void text(SpriteBatch batch, BitmapFont font, String s, float x, float y, Color color, boolean shadow) {
-        if (s == null || s.isEmpty()) return;
-        float rx = Math.round(x);
-        float ry = Math.round(y);
-        if (shadow) {
-            font.setColor(0.04f, 0.03f, 0.06f, color.a * 0.9f);
-            layout.setText(font, s);
-            font.draw(batch, layout, rx + 1f, ry - 1f);
-        }
-        font.setColor(color);
-        layout.setText(font, s);
-        font.draw(batch, layout, rx, ry);
-        font.setColor(Color.WHITE);
+        PixelText.draw(batch, layout, font, s, x, y, color, shadow);
     }
 
     private void ctext(SpriteBatch batch, BitmapFont font, String s, float centerX, float y, Color color, boolean shadow) {
-        if (s == null || s.isEmpty()) return;
-        layout.setText(font, s);
-        text(batch, font, s, centerX - layout.width * 0.5f, y, color, shadow);
+        PixelText.centered(batch, layout, font, s, centerX, y, color, shadow);
     }
 
     // ---- custom pixel cursor (the same arrow as everywhere else) ----------------------

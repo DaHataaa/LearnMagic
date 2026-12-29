@@ -106,6 +106,18 @@ public final class DesktopLauncher {
                 case "--menu":
                     opt.menu = true;
                     break;
+                case "--tab":
+                    if (i + 1 < args.length) opt.treeTab = args[++i].trim().toLowerCase(Locale.ROOT);
+                    break;
+                case "--seal":
+                    if (i + 1 < args.length) opt.devSeal = args[++i].trim();
+                    break;
+                case "--sealDemo":
+                    opt.sealDemo = true;
+                    break;
+                case "--items":
+                    if (i + 1 < args.length) opt.giveItems = args[++i].trim();
+                    break;
                 case "--fakeUpdate":
                     if (i + 1 < args.length) opt.fakeUpdate = args[++i].trim();
                     break;

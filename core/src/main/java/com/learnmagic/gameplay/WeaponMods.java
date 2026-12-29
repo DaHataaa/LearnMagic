@@ -3,9 +3,9 @@ package com.learnmagic.gameplay;
 import com.learnmagic.core.RunState;
 
 /**
- * Aggregated modifiers of the Weapon Tree for the current run. Recomputed from
- * {@link RunState#weaponLevels} when the combat world or the training dummy
- * restarts. All percentage multipliers are clamped so no combination can turn
+ * Aggregated modifiers of the Weapon Tree (plus the equipped weapon's and armour's weapon
+ * stats) for the current run. Recomputed from {@link RunState} when the combat world or the
+ * training dummy restarts. All percentage multipliers are clamped so no combination can turn
  * into a zero / negative value.
  */
 public final class WeaponMods {
@@ -29,14 +29,15 @@ public final class WeaponMods {
     public float quickDmgPct;
     /** Charged cast damage (+%). */
     public float chargedDmgPct;
-    /** Added burn chance of player spells, in percentage points (15 = +15%). */
-    public float ignitePts;
+    /** Spell cost discount (+% = cheaper casts); added to {@link PlayerMods#manaCostPct}. */
+    public float manaCostPct;
     /** Dash mastery: cooldown -30% and distance +15% per 30 points. */
     public float dashPts;
 
     public WeaponMods() {
     }
 
+    /** Weapon Tree nodes only (what the tree sheet shows). */
     public static WeaponMods compute(RunState run) {
         WeaponMods m = new WeaponMods();
         if (run == null) return m;
@@ -49,7 +50,7 @@ public final class WeaponMods {
         return m;
     }
 
-    private void add(String statId, float v) {
+    void add(String statId, float v) {
         switch (statId) {
             case WeaponTree.ST_PROJ_SPEED: projSpeedPct += v; break;
             case WeaponTree.ST_PIERCE: pierce += Math.round(v); break;
@@ -61,7 +62,7 @@ public final class WeaponMods {
             case WeaponTree.ST_SECOND_BLAST: secondBlast = secondBlast || v > 0f; break;
             case WeaponTree.ST_QUICK_DMG: quickDmgPct += v; break;
             case WeaponTree.ST_CHARGED_DMG: chargedDmgPct += v; break;
-            case WeaponTree.ST_IGNITE: ignitePts += v; break;
+            case WeaponTree.ST_CAST_ECO: manaCostPct += v; break;
             case WeaponTree.ST_DASH: dashPts += v; break;
             default: break;
         }
@@ -80,7 +81,7 @@ public final class WeaponMods {
             case WeaponTree.ST_SECOND_BLAST: return secondBlast ? 1f : 0f;
             case WeaponTree.ST_QUICK_DMG: return quickDmgPct;
             case WeaponTree.ST_CHARGED_DMG: return chargedDmgPct;
-            case WeaponTree.ST_IGNITE: return ignitePts;
+            case WeaponTree.ST_CAST_ECO: return manaCostPct;
             case WeaponTree.ST_DASH: return dashPts;
             default: return 0f;
         }
@@ -116,9 +117,9 @@ public final class WeaponMods {
         return Math.max(0.2f, 1f + chargedDmgPct / 100f);
     }
 
-    /** Extra burn chance as a 0..1 fraction (added to the spell's own chance, capped at 1). */
-    public float igniteBonus() {
-        return Math.max(0f, Math.min(1f, ignitePts / 100f));
+    /** Spell cost multiplier of the weapon tree alone (thrift); the combined value is PlayerMods.manaCostMul(). */
+    public float manaCostMul() {
+        return Math.max(0.35f, 1f - manaCostPct / 100f);
     }
 
     public float dashCooldownMul() {

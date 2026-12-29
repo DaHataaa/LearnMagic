@@ -106,6 +106,19 @@ public final class SandboxWorld {
     private final Vector2 tmp = new Vector2();
     private final Color tmpColor = new Color();
 
+    /**
+     * Ultimate wave rune in flight: an expanding ring that damages and pushes every enemy it
+     * rolls over once. {@code delay} > 0 keeps the wave dormant for a moment (the "echo" capstone).
+     */
+    public static final class Wave {
+        public float x, y, maxRadius, speed, age, delay, damage, knockback, effectDuration, effectChance;
+        public float cr, cg, cb;
+        public String effectId;
+        public final Array<Enemy> hit = new Array<>();
+    }
+
+    public final Array<Wave> waves = new Array<>();
+
     private static final class PendingBlast {
         final float x, y, radius, damage, effectDuration, effectChance, knockback, cr, cg, cb;
         final String effectId;
@@ -151,6 +164,7 @@ public final class SandboxWorld {
         fx.clear();
         projectiles.clear();
         pendingBlasts.clear();
+        waves.clear();
         volleySide = 1;
         orbs.clear();
         packs.clear();
@@ -329,6 +343,7 @@ public final class SandboxWorld {
         separateEnemies();
         updateProjectiles(dt);
         updatePendingBlasts(dt);
+        updateWaves(dt);
         updateOrbs(dt);
         updateItemSpots(dt);
         updatePacks(dt);
@@ -478,8 +493,84 @@ public final class SandboxWorld {
                 pendingBlasts.add(new PendingBlast(nx, ny, nRadius, dmg * 0.5f, r.effect, dur, r.effectChance, knock,
                         0.32f, color.r, color.g, color.b));
             }
+        } else if ("wave".equals(r.archetype)) {
+            // Rune Tree "Волна": the ultimate runes — pure rune craft, not tied to any weapon
+            float wDmg = r.damage * power * mods.damageMul() * rm.waveDmgMul();
+            float wRadius = radius * rm.waveRadiusMul();
+            float wKnock = r.knockback * rm.waveKnockMul();
+            float sx = player.pos.x, sy = player.pos.y + 6f;
+            spawnWave(sx, sy, wRadius, wDmg, r.effect, dur, r.effectChance, wKnock, color, 0f);
+            if (rm.waveEcho) {
+                spawnWave(sx, sy, wRadius, wDmg * 0.6f, r.effect, dur, r.effectChance, wKnock * 0.8f, color, 0.34f);
+            }
+            fx.addShake(0.3f);
+            fx.flash(color.r, color.g, color.b, 0.14f, 0.3f);
+            audio.play("explosion", 0.9f, 0.82f);
         }
         fx.addShake(0.16f);
+    }
+
+    private void spawnWave(float x, float y, float radius, float damage, String effectId, float effectDuration,
+                           float effectChance, float knockback, Color color, float delay) {
+        Wave w = new Wave();
+        w.x = x;
+        w.y = y;
+        w.maxRadius = Math.max(20f, radius);
+        w.speed = Math.max(180f, radius / 0.46f);
+        w.age = 0f;
+        w.delay = delay;
+        w.damage = damage;
+        w.knockback = knockback;
+        w.effectId = effectId;
+        w.effectDuration = effectDuration;
+        w.effectChance = effectChance;
+        w.cr = color.r;
+        w.cg = color.g;
+        w.cb = color.b;
+        waves.add(w);
+    }
+
+    private float waveSparkAccum;
+
+    /** Expanding ultimate waves: the ring hurts and pushes every enemy it reaches, once. */
+    private void updateWaves(float dt) {
+        waveSparkAccum += dt;
+        boolean sparks = waveSparkAccum >= 0.035f;
+        if (sparks) waveSparkAccum = 0f;
+        for (int i = waves.size - 1; i >= 0; i--) {
+            Wave w = waves.get(i);
+            if (w.delay > 0f) {
+                w.delay -= dt;
+                if (w.delay > 0f) continue;
+            }
+            w.age += dt;
+            float r = Math.min(w.maxRadius, w.speed * w.age);
+            for (int k = 0; k < enemies.size; k++) {
+                Enemy e = enemies.get(k);
+                if (!e.alive || w.hit.contains(e, true)) continue;
+                float dx = e.x - w.x, dy = e.y - w.y;
+                float d = (float) Math.sqrt(dx * dx + dy * dy);
+                if (d <= r + e.radius + 6f) {
+                    w.hit.add(e);
+                    // full damage near the hero, slightly less at the very edge of the wave
+                    float falloff = 1f - 0.22f * Math.min(1f, d / w.maxRadius);
+                    damageEnemy(e, w.damage * falloff, w.x, w.y, w.knockback, w.effectId, w.effectDuration,
+                            w.effectChance, false, Colors.CREAM, w.damage >= 24f);
+                }
+            }
+            if (sparks) {
+                int n = 5;
+                for (int k = 0; k < n; k++) {
+                    float a = rng.nextFloat() * MathUtils.PI2;
+                    float px = w.x + MathUtils.cos(a) * r;
+                    float py = w.y + MathUtils.sin(a) * r * 0.82f + 3f;
+                    fx.ambient(px, py, MathUtils.cos(a) * 26f, MathUtils.sin(a) * 18f + 14f, rand(0.22f, 0.55f),
+                            rand(1.4f, 2.6f), Math.min(1f, w.cr + 0.25f), Math.min(1f, w.cg + 0.22f),
+                            Math.min(1f, w.cb + 0.25f), 0.85f, true);
+                }
+            }
+            if (w.age * w.speed >= w.maxRadius + 26f) waves.removeIndex(i);
+        }
     }
 
     /** One lance of the rune: rotated by {@code angle} radians relative to the captured aim direction. */
@@ -571,7 +662,7 @@ public final class SandboxWorld {
             my /= mlen;
             mlen = 1f;
         }
-        float moveSpeed = p.speed * p.statuses.speedMult();
+        float moveSpeed = p.speed * p.statuses.speedMult() * mods.moveSpeedMul();
         if (p.charging) moveSpeed *= 0.62f;
         if (runeDrawing != null) moveSpeed *= 0.45f;
         if (p.statuses.stunned()) moveSpeed = 0f;
@@ -678,8 +769,7 @@ public final class SandboxWorld {
 
         float effDur = mods.effectDuration(st.effect, st.effectDuration);
         WeaponMods wm = mods.weapon;
-        // Weapon Tree: the extra burn chance only matters for fire effects; quick/charged damage are separate
-        float chance = "burn".equals(st.effect) ? Math.min(1f, st.effectChance + wm.igniteBonus()) : st.effectChance;
+        float chance = st.effectChance;
         float dmgMul = mods.damageMul() * (charged ? wm.chargedDmgMul() : wm.quickDmgMul());
         if ("projectile".equals(spell.archetype)) {
             float dmg = st.damage * chargePower * dmgMul;
@@ -1178,6 +1268,8 @@ public final class SandboxWorld {
         if (dead) return;
         Player p = player;
         if (p.isInvulnerable()) return;
+        // armour effects ("guard") scale every hit the hero takes
+        dmg *= mods.damageTakenMul();
         p.hp -= dmg;
         p.invuln = 0.55f;
         p.hurtTimer = 0.28f;

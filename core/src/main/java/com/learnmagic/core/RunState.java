@@ -77,6 +77,12 @@ public final class RunState {
     public ArrayList<String> spellSlots = new ArrayList<>();
     /** Battle loadout: rune ids placed in slots 3-4 (see gameplay.Loadout). */
     public ArrayList<String> runeSlots = new ArrayList<>();
+    /** Equipped weapon id: "hands" (bare hands) at the start, other weapons live in the bag. */
+    public String weaponId = "hands";
+    /** Equipped armour per slot: head, body, legs, boots (null = empty), see gameplay.Items. */
+    public String[] armor = new String[4];
+    /** Small bag: item ids in pickup order (stackables repeat, at most 8 per kind). */
+    public ArrayList<String> inventory = new ArrayList<>();
 
     /** True when a save file exists on disk (the main menu offers "Continue" only then). */
     public static boolean hasSave() {
@@ -139,6 +145,7 @@ public final class RunState {
         r.breadsBought = Math.max(0, r.breadsBought);
         if (r.spellSlots == null) r.spellSlots = new ArrayList<>();
         if (r.runeSlots == null) r.runeSlots = new ArrayList<>();
+        com.learnmagic.gameplay.Items.normalize(r);
         normalizeTree(r);
         return r;
     }

@@ -30,7 +30,8 @@ class WeaponTreeTest {
         assertEquals(1f, w.knockbackMul());
         assertEquals(1f, w.quickDmgMul());
         assertEquals(1f, w.chargedDmgMul());
-        assertEquals(0f, w.igniteBonus());
+        assertEquals(0f, w.manaCostPct);
+        assertEquals(1f, PlayerMods.compute(run).manaCostMul());
         assertEquals(1f, w.dashCooldownMul());
         assertEquals(1f, w.dashDistanceMul());
         assertFalse(PlayerMods.compute(run).weapon.secondBolt);
@@ -119,7 +120,7 @@ class WeaponTreeTest {
         run.weaponLevels.put("blast_twin", 1);      // double blast
         run.weaponLevels.put("grip_quick", 3);      // +15% quick damage
         run.weaponLevels.put("grip_charged", 2);    // +10% charged damage
-        run.weaponLevels.put("grip_ignite", 2);     // +30 percentage points burn chance
+        run.weaponLevels.put("grip_ignite", 2);     // +6% thrift (cheaper spells)
         run.weaponLevels.put("grip_dash", 1);       // dash mastery
         WeaponMods w = WeaponMods.compute(run);
         assertEquals(24f, w.projSpeedPct);
@@ -132,7 +133,7 @@ class WeaponTreeTest {
         assertTrue(w.secondBlast);
         assertEquals(15f, w.quickDmgPct);
         assertEquals(10f, w.chargedDmgPct);
-        assertEquals(30f, w.ignitePts);
+        assertEquals(6f, w.manaCostPct);
         assertEquals(30f, w.dashPts);
         assertEquals(1.24f, w.projSpeedMul(), 1e-4f);
         assertEquals(1.50f, w.explRadiusMul(), 1e-4f);
@@ -141,7 +142,8 @@ class WeaponTreeTest {
         assertEquals(1.25f, w.knockbackMul(), 1e-4f);
         assertEquals(1.15f, w.quickDmgMul(), 1e-4f);
         assertEquals(1.10f, w.chargedDmgMul(), 1e-4f);
-        assertEquals(0.30f, w.igniteBonus(), 1e-4f);
+        assertEquals(0.94f, PlayerMods.compute(run).manaCostMul(), 1e-4f, "thrift folds into the spell cost");
+        assertEquals(0.94f, PlayerMods.compute(run).weapon.manaCostMul(), 1e-4f);
         assertEquals(0.70f, w.dashCooldownMul(), 1e-4f);
         assertEquals(1.15f, w.dashDistanceMul(), 1e-4f);
 
@@ -159,7 +161,7 @@ class WeaponTreeTest {
         assertEquals(2f, totals.get(WeaponTree.ST_PIERCE));
         assertEquals(1f, totals.get(WeaponTree.ST_SECOND_BOLT));
         assertEquals(1f, totals.get(WeaponTree.ST_SECOND_BLAST));
-        assertEquals(30f, totals.get(WeaponTree.ST_IGNITE));
+        assertEquals(6f, totals.get(WeaponTree.ST_CAST_ECO));
         assertEquals(12, totals.size(), "every weapon stat appears on the totals sheet");
     }
 
@@ -173,7 +175,7 @@ class WeaponTreeTest {
         w.knockbackPct = -500f;
         w.quickDmgPct = -500f;
         w.chargedDmgPct = -500f;
-        w.ignitePts = 500f;
+        w.manaCostPct = 500f;
         w.dashPts = 500f;
         assertEquals(0.35f, w.projSpeedMul(), 1e-4f);
         assertEquals(0.3f, w.explRadiusMul(), 1e-4f);
@@ -182,7 +184,7 @@ class WeaponTreeTest {
         assertEquals(0.2f, w.knockbackMul(), 1e-4f);
         assertEquals(0.2f, w.quickDmgMul(), 1e-4f);
         assertEquals(0.2f, w.chargedDmgMul(), 1e-4f);
-        assertEquals(1f, w.igniteBonus(), 1e-4f, "extra burn chance can never exceed 100%");
+        assertEquals(0.35f, w.manaCostMul(), 1e-4f, "spell cost can never drop below 35%");
         assertEquals(0.25f, w.dashCooldownMul(), 1e-4f);
         w.dashPts = -100f;
         assertEquals(0.5f, w.dashDistanceMul(), 1e-4f);

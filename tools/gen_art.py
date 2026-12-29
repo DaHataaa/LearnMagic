@@ -307,12 +307,12 @@ def build_wisp():
 # golden-white pearl), the dark orb is CORRUPTED (near-black violet with a
 # smouldering magenta crack and a sickly violet halo).
 ORB_PAL_FIRE = {
-    "O": hx("#4e1f17"),  # dark rim
-    "R": hx("#8f3a1f"),  # lower shade
-    "F": hx("#de672a"),  # body
-    "f": hx("#ff9a3d"),  # lit body
-    "Y": hx("#ffc45e"),  # highlight
-    "W": hx("#fff3cf"),  # specular
+    "O": hx("#4a1a12"),  # dark rim
+    "R": hx("#8c3418"),  # lower shade
+    "F": hx("#e0561f"),  # body
+    "f": hx("#ff8a33"),  # lit body
+    "Y": hx("#ffc45a"),  # highlight
+    "W": hx("#fff0c4"),  # specular
 }
 ORB_PAL = ORB_PAL_FIRE  # projectiles reuse the fire palette
 # Orb of power: LIGHT. Pale golden-white pearl with a warm rim and white sparks.
@@ -339,28 +339,28 @@ ORB_PAL_DARK = {
 ORB_PALETTES = {
     "fire": ORB_PAL_FIRE,
     "water": {
-        "O": hx("#123247"),
-        "R": hx("#1c5170"),
-        "F": hx("#2a7fa8"),
-        "f": hx("#52b6e2"),
-        "Y": hx("#a4e4ff"),
-        "W": hx("#eefbff"),
+        "O": hx("#0e2c4a"),
+        "R": hx("#184a7a"),
+        "F": hx("#2a78d0"),
+        "f": hx("#4aa8f5"),
+        "Y": hx("#a8e0ff"),
+        "W": hx("#f0fbff"),
     },
     "earth": {
-        "O": hx("#3a2a1b"),
-        "R": hx("#614529"),
-        "F": hx("#8c6a3b"),
-        "f": hx("#c59b58"),
-        "Y": hx("#e9c984"),
-        "W": hx("#fff4d6"),
+        "O": hx("#33280f"),
+        "R": hx("#5a4a1c"),
+        "F": hx("#8f7a2c"),
+        "f": hx("#c4a63e"),
+        "Y": hx("#e8d070"),
+        "W": hx("#fff6c8"),
     },
     "air": {
-        "O": hx("#3d5158"),
-        "R": hx("#5f7d83"),
-        "F": hx("#8fb2ae"),
-        "f": hx("#c2e2da"),
-        "Y": hx("#ebf9f4"),
-        "W": hx("#ffffff"),
+        "O": hx("#1c4a44"),
+        "R": hx("#2f6e66"),
+        "F": hx("#5fa89e"),
+        "f": hx("#9ad8cc"),
+        "Y": hx("#d6f6ee"),
+        "W": hx("#f6fffd"),
     },
     "power": ORB_PAL_POWER,
     "dark": ORB_PAL_DARK,

@@ -7,6 +7,7 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.learnmagic.core.LearnMagicGame;
 import com.learnmagic.gfx.Draw;
+import com.learnmagic.gfx.PixelText;
 
 import java.util.ArrayList;
 
@@ -215,17 +216,6 @@ public final class BookOverlay {
     }
 
     private void text(SpriteBatch batch, BitmapFont font, String s, float x, float y, Color color, boolean shadow) {
-        if (s == null || s.isEmpty()) return;
-        float rx = Math.round(x);
-        float ry = Math.round(y);
-        if (shadow) {
-            font.setColor(0.04f, 0.03f, 0.06f, color.a * 0.9f);
-            layout.setText(font, s);
-            font.draw(batch, layout, rx + 1f, ry - 1f);
-        }
-        font.setColor(color);
-        layout.setText(font, s);
-        font.draw(batch, layout, rx, ry);
-        font.setColor(Color.WHITE);
+        PixelText.draw(batch, layout, font, s, x, y, color, shadow);
     }
 }

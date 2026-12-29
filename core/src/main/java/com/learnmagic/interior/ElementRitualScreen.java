@@ -21,6 +21,7 @@ import com.learnmagic.core.LearnMagicGame;
 import com.learnmagic.data.ElementDef;
 import com.learnmagic.gameplay.Teaching;
 import com.learnmagic.gfx.Colors;
+import com.learnmagic.gfx.PixelText;
 import com.learnmagic.gfx.Draw;
 import com.learnmagic.gfx.Fx;
 import com.learnmagic.gfx.PixelViewport;
@@ -108,6 +109,8 @@ public final class ElementRitualScreen extends ScreenAdapter {
     @Override
     public void show() {
         hideSystemCursor();
+        // a click that opened this screen may still be held: never read the same press as a new click
+        prevLmb = Gdx.input.isButtonPressed(Input.Buttons.LEFT);
         viewWidth = viewport.updateToWindow(Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), false);
     }
 
@@ -344,7 +347,6 @@ public final class ElementRitualScreen extends ScreenAdapter {
         Color border = !can ? tmp.set(0.45f, 0.42f, 0.46f, 0.38f)
                 : (hoverConfirm ? tmp.set(1f, 0.88f, 0.56f, 1f) : tmp.set(1f, 0.84f, 0.5f, 0.8f));
         Draw.frame(batch, game.art.white, cr[0], cr[1], cr[2], cr[3], 1f, border);
-        if (hoverConfirm) Draw.rect(batch, game.art.white, cr[0] + 4f, cr[1] + cr[3] - 5f, cr[2] - 8f, 1f, tmp.set(1f, 0.9f, 0.66f, 0.35f));
         ctext(batch, game.fonts.body, game.loc.t("ritual.confirm"), cr[0] + cr[2] * 0.5f, cr[1] + cr[3] - 8f,
                 can ? tmp.set(1f, 0.94f, 0.8f, 1f) : tmp.set(0.58f, 0.55f, 0.58f, 0.85f), can && hoverConfirm);
         ctext(batch, game.fonts.tiny, game.loc.t("ritual.hint"), cx, 26f, tmp.set(0.66f, 0.62f, 0.66f, 0.92f), true);
@@ -415,7 +417,6 @@ public final class ElementRitualScreen extends ScreenAdapter {
         Draw.rect(batch, game.art.white, x, y, w, h, tmp.set(0.09f, 0.075f, 0.115f, 0.94f * (enabled ? (hover ? 1f : 0.9f) : 0.78f)));
         Color border = !enabled ? tmp.set(0.45f, 0.42f, 0.46f, 0.38f) : (hover ? tmp.set(1f, 0.86f, 0.52f, 0.95f) : tmp.set(0.8f, 0.72f, 0.62f, 0.48f));
         Draw.frame(batch, game.art.white, x, y, w, h, 1f, border);
-        if (hover && enabled) Draw.rect(batch, game.art.white, x + 3f, y + h - 5f, w - 6f, 1f, tmp.set(1f, 0.9f, 0.66f, 0.35f));
         ctext(batch, game.fonts.small, label, x + w * 0.5f, y + h - 7f,
                 enabled ? tmp.set(1f, 0.93f, 0.78f, 1f) : tmp.set(0.58f, 0.55f, 0.58f, 0.85f), lit);
     }
@@ -461,24 +462,11 @@ public final class ElementRitualScreen extends ScreenAdapter {
     }
 
     private void text(SpriteBatch batch, BitmapFont font, String s, float x, float y, Color color, boolean shadow) {
-        if (s == null || s.isEmpty()) return;
-        float rx = Math.round(x);
-        float ry = Math.round(y);
-        if (shadow) {
-            font.setColor(0.04f, 0.03f, 0.06f, color.a * 0.9f);
-            layout.setText(font, s);
-            font.draw(batch, layout, rx + 1f, ry - 1f);
-        }
-        font.setColor(color);
-        layout.setText(font, s);
-        font.draw(batch, layout, rx, ry);
-        font.setColor(Color.WHITE);
+        PixelText.draw(batch, layout, font, s, x, y, color, shadow);
     }
 
     private void ctext(SpriteBatch batch, BitmapFont font, String s, float centerX, float y, Color color, boolean shadow) {
-        if (s == null || s.isEmpty()) return;
-        layout.setText(font, s);
-        text(batch, font, s, centerX - layout.width * 0.5f, y, color, shadow);
+        PixelText.centered(batch, layout, font, s, centerX, y, color, shadow);
     }
 
     // ---- custom pixel cursor -------------------------------------------------------------

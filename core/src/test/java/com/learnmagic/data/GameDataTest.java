@@ -13,9 +13,17 @@ class GameDataTest {
         GameData data = GameData.loadFromClasspath();
         assertEquals(4, data.elements.size());
         assertEquals(4, data.effects.size());
-        // 4 elemental kits (bolt + bloom each) + the dark spark; 4 rune pairs (lance + ring) + the dark rift
+        // 4 elemental kits (bolt + bloom each) + the dark spark; 4 rune triples (lance + ring + ultimate wave) + the dark rift
         assertEquals(9, data.spells.size());
-        assertEquals(9, data.runes.size());
+        assertEquals(13, data.runes.size());
+        for (ElementDef el : data.elements) {
+            int waves = 0;
+            for (RuneDef r : data.runes) if (el.id.equals(r.element) && "wave".equals(r.archetype)) waves++;
+            assertEquals(1, waves, el.id + " has one ultimate wave rune");
+        }
+        assertEquals("wave", data.rune("rune_flame_wave").archetype);
+        assertEquals("wave", data.rune("rune_gale_wave").archetype);
+        assertTrue(data.rune("rune_flame_wave").glyph.length >= 12, "the ultimate seals are long");
         for (ElementDef el : data.elements) {
             int spellsOfElement = 0;
             for (SpellDef s : data.spells) if (el.id.equals(s.element)) spellsOfElement++;

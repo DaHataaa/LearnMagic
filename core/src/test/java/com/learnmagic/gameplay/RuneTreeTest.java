@@ -169,7 +169,7 @@ class RuneTreeTest {
         assertEquals(1f, totals.get(RuneTree.ST_TRIPLE_LANCE));
         assertEquals(1f, totals.get(RuneTree.ST_PERFECT));
         assertEquals(1f, totals.get(RuneTree.ST_SECOND_NOVA));
-        assertEquals(12, totals.size(), "every rune stat appears on the totals sheet");
+        assertEquals(16, totals.size(), "every rune stat appears on the totals sheet");
     }
 
     @Test
@@ -246,12 +246,12 @@ class RuneTreeTest {
         HashSet<String> ids = new HashSet<>();
         for (TreeDef.Node n : CoreTree.all()) ids.add(n.id);
         for (TreeDef.Node n : WeaponTree.all()) ids.add(n.id);
-        int[] perBranch = new int[3];
+        int[] perBranch = new int[4];
         int powerEnds = 0;
         for (TreeDef.Node n : RuneTree.all()) {
             assertTrue(ids.add(n.id), "duplicate node id " + n.id);
             assertNotNull(RuneTree.byId(n.id));
-            assertTrue(n.branch >= 0 && n.branch < 3);
+            assertTrue(n.branch >= 0 && n.branch < 4);
             assertTrue(n.tier >= 1 && n.tier <= 4);
             perBranch[n.branch]++;
             assertFalse(n.socket, "sigil sockets live in the core tree only");
@@ -287,9 +287,9 @@ class RuneTreeTest {
             }
             for (float v : n.perLevel) assertTrue(v > 0f, n.id + " effect values are positive");
         }
-        assertEquals(12, RuneTree.all().length);
-        for (int b = 0; b < 3; b++) assertEquals(4, perBranch[b], "branch " + b + " node count");
-        assertEquals(3, powerEnds, "one power-orb capstone per branch");
+        assertEquals(16, RuneTree.all().length);
+        for (int b = 0; b < 4; b++) assertEquals(4, perBranch[b], "branch " + b + " node count");
+        assertEquals(4, powerEnds, "one power-orb capstone per branch");
         for (String stat : RuneTree.STAT_IDS) {
             boolean used = false;
             for (TreeDef.Node n : RuneTree.all()) {
@@ -305,8 +305,8 @@ class RuneTreeTest {
             assertTrue(tabKeys.add(d.tabKey));
             assertNotNull(d.titleKey);
             assertNotNull(d.branchColors);
-            assertEquals(3, d.branchColors.length);
-            assertEquals(3, d.branchNameKeys.length);
+            assertEquals(d.branchNameKeys.length, d.branchColors.length);
+            assertEquals(d == RuneTree.DEF ? 4 : 3, d.branchNameKeys.length, d.id + " branch count");
         }
         assertNotNull(RuneTree.DEF.sheetStatIds);
         assertEquals(RuneTree.STAT_IDS.length, RuneTree.DEF.sheetStatIds.length);
@@ -316,8 +316,8 @@ class RuneTreeTest {
     void runeTreeTextsExistInBothLanguages() {
         String[] fixed = {
                 "rune.title", "rune.summary", "rune.summary.hint", "rune.root.name", "rune.root.desc",
-                "tree.tab.runes", "tree.reset.btn", "tree.reset.confirmBtn", "tree.reset.confirm",
-                "tree.reset.refund", "tree.reset.orbs", "tree.reset.power", "tree.reset.done", "pause.tree"
+                "tree.tab.runes", "pause.tree", "rune.branch.wave", "seal.belt.runes", "seal.btn.cognize",
+                "seal.state.known", "seal.state.here", "seal.need.prev", "desk.runes.here"
         };
         for (String lang : new String[]{"ru", "en"}) {
             JsonValue root = readJson("/i18n/" + lang + ".json");
@@ -325,9 +325,7 @@ class RuneTreeTest {
             for (String b : RuneTree.BRANCH_NAME_KEYS) need(root, lang, b);
             for (TreeDef.Node n : RuneTree.all()) need(root, lang, n.nameKey, n.descKey);
             for (String stat : RuneTree.STAT_IDS) need(root, lang, "tree.stat." + stat, "tree.short." + stat);
-            assertTrue(root.get("tree.reset.refund").asString().contains("{0}"));
-            assertTrue(root.get("tree.reset.done").asString().contains("{0}"));
-            assertTrue(root.get("tree.reset.orbs").asString().contains("{0}"));
+            assertTrue(root.get("seal.need.prev").asString().contains("{0}"));
         }
     }
 

@@ -66,6 +66,14 @@ public final class LaunchOptions {
     public boolean learnAll;
     /** Dev: open the main menu even when a dev scene / flag would normally skip it. */
     public boolean menu;
+    /** Dev: tab of the hero window for --scene tree ("summary", "core", "weapon", "runes"). */
+    public String treeTab;
+    /** Dev: open the seal cognition overlay for this spell / rune id (cognition desk mode is implied). */
+    public String devSeal;
+    /** Dev: with --seal: trace the seal automatically (screenshots / flow checks). */
+    public boolean sealDemo;
+    /** Dev: comma-separated item ids put into the bag on start ("apprentice_wand,apple,..."). */
+    public String giveItems;
     /** Dev: training-dummy practice auto-casts spells at the dummy (screenshots). */
     public boolean trainDemo;
     /** Dev: open the Book of Knowledge overlay right away in the library (screenshots). */

@@ -23,8 +23,10 @@ import com.learnmagic.core.LearnMagicGame;
 import com.learnmagic.engine.Light2D;
 import com.learnmagic.engine.SceneRenderer;
 import com.learnmagic.gfx.Art;
+import com.learnmagic.gfx.PixelText;
 import com.learnmagic.gfx.Colors;
 import com.learnmagic.gfx.Draw;
+import com.learnmagic.gfx.HeroLook;
 import com.learnmagic.gfx.Fx;
 import com.learnmagic.gfx.PixelViewport;
 import com.learnmagic.i18n.Loc;
@@ -154,7 +156,7 @@ public final class TownScreen extends ScreenAdapter {
 
         player.pos.set(map.spawnX, map.spawnY);
         player.radius = 5f;
-        player.speed = 82f;
+        player.speed = 82f * com.learnmagic.gameplay.PlayerMods.compute(game.run).moveSpeedMul();
         player.facingDir = 3;
         player.animDir = 3;
         player.elementId = game.run.elementId;
@@ -233,9 +235,10 @@ public final class TownScreen extends ScreenAdapter {
             game.audio.play("ui_switch", 0.5f, 1.0f);
             prevLmb = Gdx.input.isButtonPressed(Input.Buttons.LEFT);
         }
-        if (!paused && !journalOpen && !dialogue.isOpen() && Gdx.input.isKeyJustPressed(Input.Keys.T)) {
+        if (!paused && !journalOpen && !dialogue.isOpen()
+                && (Gdx.input.isKeyJustPressed(Input.Keys.F) || Gdx.input.isKeyJustPressed(Input.Keys.T))) {
             prevLmb = Gdx.input.isButtonPressed(Input.Buttons.LEFT);
-            openTree();
+            openHero();
             return;
         }
 
@@ -278,8 +281,8 @@ public final class TownScreen extends ScreenAdapter {
                     game.updateOverlay.open();
                     prevLmb = lmb;
                 }
-                if (Gdx.input.isKeyJustPressed(Input.Keys.T)) {
-                    openTree();
+                if (Gdx.input.isKeyJustPressed(Input.Keys.F) || Gdx.input.isKeyJustPressed(Input.Keys.T)) {
+                    openHero();
                     return;
                 }
                 if (Gdx.input.isKeyJustPressed(Input.Keys.F1)) {
@@ -439,10 +442,12 @@ public final class TownScreen extends ScreenAdapter {
     }
 
     /** Opens the Core Tree screen; Back returns to the town at the spot where the hero stood. */
-    private void openTree() {
+    /** Opens the hero window (F / T / HUD button): always lands on the summary tab. */
+    private void openHero() {
         game.run.save();
         game.audio.play("ui_switch", 0.6f, 1.1f);
-        game.switchScreen(new TreeScreen(game, options, null, player.pos.x, player.pos.y));
+        game.switchScreen(new TreeScreen(game, options, null, player.pos.x, player.pos.y,
+                TreeScreen.TAB_SUMMARY, TreeScreen.DESK_NONE));
     }
 
     /** Returns true when a dialogue action switched to another screen (the shop). */
@@ -577,7 +582,7 @@ public final class TownScreen extends ScreenAdapter {
             hoverNpc = null;
             hoverPortal = false;
             if (clicked) {
-                openTree();
+                openHero();
                 return true;
             }
             return false;
@@ -617,7 +622,7 @@ public final class TownScreen extends ScreenAdapter {
     private void travelToClearing() {
         if (!game.run.elementChosen) {
             // a run starts with the ritual of the element: no spells yet, so the clearing stays closed
-            noticeSpeakerKey = "prop.runering.name";
+            noticeSpeakerKey = "prop.altar.name";
             noticeTextKey = "notice.ritual.first";
             noticeTextOverride = null;
             noticeTimer = 5f;
@@ -872,6 +877,7 @@ public final class TownScreen extends ScreenAdapter {
                     batch.setColor(Color.WHITE);
                     // drawn at fractional world coordinates so the hero glides smoothly with the sub-pixel camera
                     batch.draw(game.art.hero[row][col], player.pos.x - 8f, player.pos.y - 2f);
+                    HeroLook.drawArmor(batch, game.art.white, player.pos.x - 8f, player.pos.y - 2f, 1f, game.run, tmp);
                     break;
                 }
             }
@@ -1184,18 +1190,7 @@ public final class TownScreen extends ScreenAdapter {
     }
 
     private void text(SpriteBatch batch, BitmapFont font, String s, float x, float y, Color color, boolean shadow) {
-        if (s == null || s.isEmpty()) return;
-        float rx = Math.round(x);
-        float ry = Math.round(y);
-        if (shadow) {
-            font.setColor(0.04f, 0.03f, 0.06f, color.a * 0.9f);
-            layout.setText(font, s);
-            font.draw(batch, layout, rx + 1f, ry - 1f);
-        }
-        font.setColor(color);
-        layout.setText(font, s);
-        font.draw(batch, layout, rx, ry);
-        font.setColor(Color.WHITE);
+        PixelText.draw(batch, layout, font, s, x, y, color, shadow);
     }
 
     // =========================================================================

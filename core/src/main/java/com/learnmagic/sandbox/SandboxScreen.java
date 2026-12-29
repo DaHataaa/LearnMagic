@@ -137,6 +137,8 @@ public final class SandboxScreen extends ScreenAdapter {
     @Override
     public void show() {
         hideSystemCursor();
+        // a click that opened this screen may still be held: never read the same press as a new click
+        prevLmb = Gdx.input.isButtonPressed(Input.Buttons.LEFT);
         viewWidth = viewport.updateToWindow(Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), false);
     }
 
@@ -181,6 +183,10 @@ public final class SandboxScreen extends ScreenAdapter {
                 paused = true;
             }
 
+            if (demo == null && Gdx.input.isKeyJustPressed(Input.Keys.F)) {
+                openTree();
+                return;
+            }
             InputState in = demo != null ? demo.update(dt, world) : gatherRealInput();
             if (treeClickRequested) {
                 treeClickRequested = false;
@@ -242,7 +248,7 @@ public final class SandboxScreen extends ScreenAdapter {
                     game.audio.play("ui_switch", 0.5f, 1.05f);
                     game.updateOverlay.open();
                 }
-                if (Gdx.input.isKeyJustPressed(Input.Keys.T)) {
+                if (Gdx.input.isKeyJustPressed(Input.Keys.F) || Gdx.input.isKeyJustPressed(Input.Keys.T)) {
                     openTree();
                     return;
                 }
@@ -376,11 +382,12 @@ public final class SandboxScreen extends ScreenAdapter {
         return in;
     }
 
-    /** Opens the progression trees / slots screen; Back returns to a fresh clearing with the same run. */
+    /** Opens the hero window (F / T / HUD button); Back returns to a fresh clearing with the same run. */
     private void openTree() {
         game.run.save();
         game.audio.play("ui_switch", 0.6f, 1.1f);
-        game.switchScreen(new TreeScreen(game, options, "sandbox", world.player.pos.x, world.player.pos.y));
+        game.switchScreen(new TreeScreen(game, options, "sandbox", world.player.pos.x, world.player.pos.y,
+                TreeScreen.TAB_SUMMARY, TreeScreen.DESK_NONE));
     }
 
     private void toggleFullscreen() {

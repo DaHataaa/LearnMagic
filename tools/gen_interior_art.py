@@ -1905,6 +1905,132 @@ def build_preview():
     sheet2.save(os.path.join(ROOT, "tools", "preview_interior_rooms.png"))
 
 
+
+# ===========================================================================
+# SCHOOL OF TWO HALLS: partition wall, element altar and hall banners
+# ===========================================================================
+def build_school_halls():
+    # --- partition wall segment 26x112 (stands on the floor, reaches into the back wall) ---
+    w, h = 26, 112
+    im = new(w, h)
+    d = ImageDraw.Draw(im)
+    # wall face
+    d.rectangle([0, 0, w - 1, h - 1], fill=hx(OUTL))
+    d.rectangle([1, 1, w - 2, h - 2], fill=hx("#6a6885"))
+    # plaster speckle across the face
+    speckle(d, 2, 7, w - 3, 90, "#8280a0", "#514f6b", 90, 301)
+    # lit left edge and shaded right edge (gives the wall some depth)
+    d.line([(2, 6), (2, 91)], fill=hx("#8f8dae"))
+    d.line([(3, 6), (3, 91)], fill=hx("#7c7a98"))
+    d.line([(w - 3, 6), (w - 3, 91)], fill=hx("#4a4862"))
+    d.line([(w - 4, 6), (w - 4, 91)], fill=hx("#5c5a76"))
+    # cornice / cap
+    d.rectangle([0, 0, w - 1, 5], fill=hx(OUTL))
+    d.rectangle([1, 1, w - 2, 1], fill=hx("#9a98b6"))
+    d.rectangle([1, 2, w - 2, 3], fill=hx("#6f6d8c"))
+    d.rectangle([1, 4, w - 2, 4], fill=hx("#3d3b56"))
+    d.line([(2, 2), (w - 3, 2)], fill=hx("#b0aed0"))
+    # faint brick joints
+    for yy in (20, 34, 48, 62, 76):
+        d.line([(3, yy), (w - 5, yy)], fill=hx("#5a5874"))
+        d.point((9 + (yy // 7) % 5 * 3, yy - 1), fill=hx("#7a7898"))
+    # wainscot rail + panels
+    d.rectangle([0, 92, w - 1, 95], fill=hx(OUTL))
+    d.rectangle([1, 93, w - 2, 93], fill=hx("#8f8dae"))
+    d.rectangle([1, 94, w - 2, 94], fill=hx("#514f6e"))
+    d.rectangle([1, 96, w - 2, 108], fill=hx("#4f4d6c"))
+    d.rectangle([2, 97, w - 3, 97], fill=hx("#3a3852"))
+    # two panels with a lighter raised frame
+    for px0, px1 in ((4, 11), (14, 21)):
+        d.rectangle([px0, 99, px1, 107], outline=hx("#6f6d8c"))
+        d.line([(px0 + 1, 100), (px1 - 1, 100)], fill=hx("#3a3852"))
+        d.point((px0 + 1, 101), fill=hx("#8f8dae"))
+    # small golden studs on the rail
+    for sx in (5, 12, 19):
+        d.point((sx, 93), fill=hx("#e2b45a"))
+        d.point((sx, 95), fill=hx("#8a6a34"))
+    # baseboard
+    d.rectangle([0, 108, w - 1, h - 1], fill=hx(OUTL))
+    d.rectangle([1, 109, w - 2, 109], fill=hx("#5e5c7a"))
+    d.rectangle([1, 110, w - 2, 110], fill=hx("#2e2c44"))
+    save(im, "school_partition.png")
+
+    # --- Altar of the Elements 44x52: stone pedestal with a bowl holding four glowing orbs ---
+    w, h = 44, 52
+    im = new(w, h)
+    d = ImageDraw.Draw(im)
+    # steps (drawn bottom-up: the lowest step is at the bottom of the sprite)
+    d.rectangle([0, 40, 43, 51], fill=hx(OUTL))
+    d.rectangle([2, 41, 41, 41], fill=hx("#8f8dae"))
+    d.rectangle([2, 42, 41, 49], fill=hx("#62607e"))
+    d.line([(3, 44), (40, 44)], fill=hx("#55536f"))
+    d.line([(3, 47), (40, 47)], fill=hx("#4f4d6a"))
+    d.rectangle([2, 50, 41, 50], fill=hx("#2c2a42"))
+    d.rectangle([8, 30, 35, 41], fill=hx(OUTL))
+    d.rectangle([10, 31, 33, 31], fill=hx("#9a98b8"))
+    d.rectangle([10, 32, 33, 39], fill=hx("#74728f"))
+    d.line([(11, 35), (32, 35)], fill=hx("#62607c"))
+    d.rectangle([10, 40, 33, 40], fill=hx("#3a3854"))
+    # pedestal shaft
+    d.rectangle([14, 18, 29, 31], fill=hx(OUTL))
+    d.rectangle([16, 19, 27, 30], fill=hx("#6f6d8c"))
+    d.line([(16, 19), (16, 30)], fill=hx("#9896b6"))
+    d.line([(27, 19), (27, 30)], fill=hx("#4c4a66"))
+    # golden rune on the shaft: a diamond with a spark
+    d.polygon([(22, 21), (26, 25), (22, 29), (18, 25)], outline=hx("#e2b45a"))
+    d.point((22, 25), fill=hx("#fff0b8"))
+    # bowl / basin
+    d.ellipse([5, 6, 38, 22], fill=hx(OUTL))
+    d.ellipse([7, 8, 36, 20], fill=hx("#55536f"))
+    d.ellipse([7, 7, 36, 16], fill=hx("#2a2740"))
+    d.arc([7, 7, 36, 19], 190, 350, fill=hx("#ffd27a"))
+    d.arc([8, 9, 35, 18], 200, 340, fill=hx("#8a6a34"))
+    # the four element orbs on the rim (fire, water, earth, air)
+    orbs = [(11, 11, "#ff9a3d", "#ffe08a"), (17, 9, "#59b7e8", "#d6f3ff"),
+            (25, 9, "#e0b25a", "#ffe9b0"), (31, 11, "#bfe6df", "#f4fffc")]
+    for ox, oy, col, hi in orbs:
+        d.rectangle([ox - 1, oy - 1, ox + 2, oy + 2], fill=hx(OUTL))
+        d.rectangle([ox, oy, ox + 1, oy + 1], fill=hx(col))
+        d.point((ox, oy), fill=hx(hi))
+    # centre spark of the altar
+    d.point((21, 12), fill=hx("#fff4d0"))
+    d.point((22, 12), fill=hx("#ffd27a"))
+    d.point((21, 11), fill=hx("#ffd27a"))
+    d.point((22, 13), fill=hx("#c98a48"))
+    save(im, "school_altar.png")
+
+    # --- hall banners: ember/gold for the weapon hall, violet/runes for the rune hall ---
+    def hall_banner(name, cloth, cloth_d, cloth_l, trim, emblem):
+        w, h = 22, 46
+        im = new(w, h)
+        d = ImageDraw.Draw(im)
+        # rod
+        d.rectangle([0, 0, 21, 3], fill=hx(OUTL))
+        d.rectangle([1, 1, 20, 1], fill=hx("#8a6544"))
+        d.point((1, 2), fill=hx(trim))
+        d.point((20, 2), fill=hx(trim))
+        # swallowtail cloth
+        d.polygon([(2, 3), (19, 3), (19, 45), (10, 37), (2, 45)], fill=hx(OUTL))
+        d.polygon([(4, 4), (18, 4), (18, 40), (11, 34), (4, 41)], fill=hx(cloth))
+        d.line([(5, 5), (5, 38)], fill=hx(cloth_l))
+        d.line([(17, 5), (17, 39)], fill=hx(cloth_d))
+        d.line([(7, 7), (16, 7)], fill=hx(trim))
+        d.line([(7, 9), (16, 9)], fill=hx(trim))
+        if emblem == "weapon":
+            # flame over a short channel line
+            d.polygon([(11, 14), (14, 19), (13, 24), (11, 27), (9, 24), (8, 19)], fill=hx(trim))
+            d.polygon([(11, 19), (12, 22), (11, 24), (10, 22)], fill=hx(cloth))
+            d.line([(7, 30), (15, 30)], fill=hx(trim))
+            d.point((11, 32), fill=hx(trim))
+        else:
+            # angular rune: zigzag with a diamond
+            d.line([(9, 15), (13, 19), (9, 23), (13, 27)], fill=hx(trim))
+            d.polygon([(11, 28), (13, 30), (11, 32), (9, 30)], fill=hx(trim))
+        save(im, name)
+
+    hall_banner("hall_banner_weapon.png", "#8a4026", "#6a2c1a", "#b85832", "#ffd27a", "weapon")
+    hall_banner("hall_banner_rune.png", "#4c3f7a", "#3a2f60", "#6a5aa0", "#e2b45a", "rune")
+
 def main():
     for th in ("shop", "forge", "library", "school", "training"):
         build_tiles(th)
@@ -1923,6 +2049,7 @@ def main():
     build_crucible()
     build_library()
     build_school()
+    build_school_halls()
     build_training()
     build_npcs()
     build_extra()

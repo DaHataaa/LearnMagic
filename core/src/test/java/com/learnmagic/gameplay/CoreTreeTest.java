@@ -353,11 +353,13 @@ class CoreTreeTest {
                 "tree.cost.label", "tree.cost.mixed", "tree.cost.orbs", "tree.cost.power",
                 "tree.btn.upgrade", "tree.btn.open", "tree.btn.max", "tree.btn.locked", "tree.btn.noOrbs",
                 "tree.btn.unsocket", "tree.freeSigils",
-                "tree.tab.slots", "hud.trees", "slots.title", "slots.learned", "slots.slotSpell", "slots.slotRune",
-                "slots.mana1", "slots.mana2", "slots.inslot", "slots.held", "slots.note", "slots.toast.set",
+                "tree.tab.summary", "tree.tab.core", "tree.tab.weapon", "tree.tab.runes", "hud.trees",
+                "slots.slotSpell", "slots.slotRune", "slots.mana1", "slots.mana2", "slots.inslot", "slots.toast.set",
+                "slots.empty", "slots.emptySpell", "slots.emptyRune",
                 "tree.noFreeSigils", "tree.root.name", "tree.root.desc", "tree.toast.bought", "tree.toast.max",
                 "tree.toast.locked", "tree.toast.noOrbs", "tree.toast.socketed", "tree.toast.unsocketed",
-                "tree.toast.socketTaken", "pause.tree", "act.tree", "prop.runering.name",
+                "tree.toast.socketTaken", "pause.tree", "act.tree", "prop.altar.name", "prop.altar.chosen", "act.altar",
+                "hero.title", "hero.slots", "hero.gear", "hero.bag", "seal.btn.cognize",
                 "dlg.director.tree.t", "dlg.director.tree.1", "dlg.director.tree.2"
         };
         for (String lang : new String[]{"ru", "en"}) {

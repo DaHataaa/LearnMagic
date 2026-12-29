@@ -9,21 +9,21 @@ import com.learnmagic.data.SpellDef;
 import java.util.ArrayList;
 
 /**
- * Teachers and knowledge. Spells and runes are never bought with orbs: the hero learns them
- * from mentors. Director Silas Vane teaches the magic of the hero's OWN element — the first
- * spell (the bolt) is awakened by the ritual of the element at the school's rune circle, then
- * the director teaches the bloom spell and the two battle runes (lance and ring). The hooded
- * dark mentor by the stairs to the dark floor teaches corrupted dark magic in exchange for
- * dark orbs. Orbs themselves are only invested in the trees / crucible, at any time.
+ * Knowledge of spells and runes. Every element has a data-driven kit: the bolt spell (awakened
+ * by the ritual of the element at the Altar of the Elements in the school), the bloom spell,
+ * the lance rune, the ring rune and the ultimate wave rune; dark magic is the spell / rune
+ * whose element is {@code "dark"}. After the ritual all further knowledge is gained by
+ * cognizing seals at the school desks ({@link Seals}): runes are traced as their own glyphs,
+ * spells as their own knot-like seals, and the dark seals also ask for a tuition in dark orbs.
+ * Orbs themselves are only invested in the trees / crucible, at any time.
  *
  * <p>Every kit is derived from the data files: for an element the first projectile spell is
- * its bolt, the first blast spell its bloom, the first lance / nova rune its battle runes;
- * dark magic is the spell / rune whose element is {@code "dark"}.
+ * its bolt, the first blast spell its bloom, the first lance / nova / wave rune its runes.
  */
 public final class Teaching {
-    /** Tuition of the dark mentor, in dark orbs. */
-    public static final int DARK_SPELL_COST = 2;
-    public static final int DARK_RUNE_COST = 3;
+    /** Tuition of the dark seals, in dark orbs (mirrored by {@link Seals}). */
+    public static final int DARK_SPELL_COST = Seals.DARK_SPELL_COST;
+    public static final int DARK_RUNE_COST = Seals.DARK_RUNE_COST;
     /** Orbs of the own element granted by the ritual of the element. */
     public static final int RITUAL_GIFT = 2;
 
@@ -103,6 +103,15 @@ public final class Teaching {
         if (data == null || element == null) return null;
         for (RuneDef r : data.runes) {
             if (r != null && element.equals(r.element) && "nova".equals(r.archetype)) return r.id;
+        }
+        return null;
+    }
+
+    /** The ultimate wave rune of an element (the third rune of every kit, pure rune craft). */
+    public static String waveRune(GameData data, String element) {
+        if (data == null || element == null) return null;
+        for (RuneDef r : data.runes) {
+            if (r != null && element.equals(r.element) && "wave".equals(r.archetype)) return r.id;
         }
         return null;
     }

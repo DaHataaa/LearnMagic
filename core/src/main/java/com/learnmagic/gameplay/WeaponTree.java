@@ -3,17 +3,17 @@ package com.learnmagic.gameplay;
 import com.learnmagic.core.RunState;
 
 /**
- * The Weapon Tree ("Древо оружия") — the second progression tree. It upgrades
- * how the hero wields magic, split into three branches of four tiers:
+ * The Weapon Tree ("Древо оружия") — the branch of the hero's CURRENT weapon (bare hands,
+ * a wand, a staff or a focus). The root of the tree is the equipped weapon itself; its base
+ * bonuses come from the weapon item ({@link Items}) and the three branches below are the
+ * channel mastery that works with any weapon:
  *
- *  - Bolts ("Снаряды"): projectile spells (Ember Spark) — flight speed,
- *    piercing targets, bigger impact explosions, and a twin bolt on quick
- *    casts at the branch end;
- *  - Blasts ("Всполохи"): blast spells (Fire Bloom) — blast radius, cast
- *    range, stronger knockback, and a delayed second detonation on charged
- *    blasts at the branch end;
- *  - Grip ("Хватка"): quick / charged cast damage, burn chance on quick casts
- *    and a stronger dash at the branch end.
+ *  - Bolts ("Снаряды"): projectile spells — flight speed, piercing targets, bigger impact
+ *    explosions, and a twin bolt on quick casts at the branch end;
+ *  - Blasts ("Всполохи"): blast spells — blast radius, cast range, stronger knockback, and a
+ *    delayed second detonation on charged blasts at the branch end;
+ *  - Grip ("Хватка"): how the casts are delivered — quick / charged cast damage, a spell-cost
+ *    discount and a stronger dash at the branch end.
  *
  * Data + rules only (see {@link TreeDef}); progress lives in
  * {@code RunState.weaponLevels} and is aggregated by {@link WeaponMods}.
@@ -35,14 +35,15 @@ public final class WeaponTree {
     public static final String ST_SECOND_BLAST = "secondBlast";
     public static final String ST_QUICK_DMG = "quickDmg";
     public static final String ST_CHARGED_DMG = "chargedDmg";
-    public static final String ST_IGNITE = "ignite";
+    /** Spell-cost discount (+% = cheaper casts); folded into {@link PlayerMods#manaCostPct}. */
+    public static final String ST_CAST_ECO = "castEco";
     public static final String ST_DASH = "dash";
 
     /** All weapon stats in the order of the totals sheet. */
     public static final String[] STAT_IDS = {
             ST_PROJ_SPEED, ST_PIERCE, ST_EXPL_RADIUS, ST_SECOND_BOLT,
             ST_BLAST_RADIUS, ST_BLAST_RANGE, ST_KNOCKBACK, ST_SECOND_BLAST,
-            ST_QUICK_DMG, ST_CHARGED_DMG, ST_IGNITE, ST_DASH
+            ST_QUICK_DMG, ST_CHARGED_DMG, ST_CAST_ECO, ST_DASH
     };
 
     public static final int BRANCH_BOLTS = 0;
@@ -93,22 +94,23 @@ public final class WeaponTree {
                 new TreeDef.Node("blast_twin", BRANCH_BLASTS, 4, "blast_push", 2,
                         "weapon.blast_twin.name", "weapon.blast_twin.desc", 1, 0, NO_EXTRA, 1,
                         new String[]{ST_SECOND_BLAST}, new float[]{1f}, false, "twin_blast"),
-                // ---- Хватка / Grip: how the casts are delivered (earth for weight, air for spark) --
+                // ---- Хватка / Grip: how the casts are delivered (earth for weight, water for flow) --
                 new TreeDef.Node("grip_quick", BRANCH_GRIP, 1, TreeDef.ROOT, 0,
                         "weapon.grip_quick.name", "weapon.grip_quick.desc", 4, 2, NO_EXTRA, 0,
                         new String[]{ST_QUICK_DMG}, new float[]{5f}, false, "quick"),
                 new TreeDef.Node("grip_charged", BRANCH_GRIP, 2, "grip_quick", 1,
                         "weapon.grip_charged.name", "weapon.grip_charged.desc", 4, 2, e(0, 0, 1, 0), 0,
                         new String[]{ST_CHARGED_DMG}, new float[]{5f}, false, "charge"),
+                // the id stays "grip_ignite" so saves from older builds keep their levels
                 new TreeDef.Node("grip_ignite", BRANCH_GRIP, 3, "grip_charged", 2,
-                        "weapon.grip_ignite.name", "weapon.grip_ignite.desc", 3, 3, e(0, 0, 0, 1), 0,
-                        new String[]{ST_IGNITE}, new float[]{15f}, false, "flame"),
+                        "weapon.grip_thrift.name", "weapon.grip_thrift.desc", 3, 3, e(0, 1, 0, 0), 0,
+                        new String[]{ST_CAST_ECO}, new float[]{3f}, false, "thrift"),
                 new TreeDef.Node("grip_dash", BRANCH_GRIP, 4, "grip_ignite", 2,
                         "weapon.grip_dash.name", "weapon.grip_dash.desc", 1, 0, NO_EXTRA, 1,
                         new String[]{ST_DASH}, new float[]{30f}, false, "dash"),
         };
         return new TreeDef.Def("weapon", "tree.tab.weapon", "weapon.title", "weapon.summary", "weapon.summary.hint",
-                "weapon.root.name", "weapon.root.desc", "staff",
+                "weapon.root.name", "weapon.root.desc", "hands",
                 BRANCH_NAME_KEYS, BRANCH_COLORS, nodes, STAT_IDS);
     }
 

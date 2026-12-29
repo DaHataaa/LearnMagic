@@ -7,7 +7,7 @@ package com.learnmagic.core;
  */
 public final class AppInfo {
     public static final String NAME = "Learn Magic";
-    public static final String VERSION = "1.4.1";
+    public static final String VERSION = "1.5.0";
     /** GitHub repository ("owner/name") that hosts releases and the updater feed. */
     public static final String REPO = "DaHataaa/LearnMagic";
     public static final String RELEASES_PAGE = "https://github.com/" + REPO + "/releases";

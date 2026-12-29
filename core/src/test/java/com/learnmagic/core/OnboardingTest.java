@@ -102,7 +102,7 @@ class OnboardingTest {
         String[] fixed = {
                 "dlg.director.ritual.1", "dlg.director.ritual.2", "dlg.director.greet.ritual",
                 "dlg.director.task.t", "notice.ritual.first", "notice.ritual.training",
-                "dlg.journal.noquests", "dlg.journal.noquests.ritual", "prop.runering.name",
+                "dlg.journal.noquests", "dlg.journal.noquests.ritual", "prop.altar.name",
                 "dlg.dark.wait.t", "dlg.dark.wait.1", "update.idle"
         };
         for (String lang : new String[]{"ru", "en"}) {
@@ -118,7 +118,7 @@ class OnboardingTest {
                     "the empty journal should point a fresh run to the ritual: " + noQuests);
             // the director's "what should I do" reminder before the ritual is about the rune circle
             String ritual = (root.get("dlg.director.ritual.1").asString() + " " + root.get("dlg.director.ritual.2").asString()).toLowerCase();
-            assertTrue(ritual.contains("круг") || ritual.contains("circle"), "the reminder should name the rune circle");
+            assertTrue(ritual.contains("алтар") || ritual.contains("altar"), "the reminder should name the Altar of the Elements");
         }
     }
 

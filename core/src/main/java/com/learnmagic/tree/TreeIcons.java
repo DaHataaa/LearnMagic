@@ -9,15 +9,175 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * 11x11 pixel-art medallion icons for the Core Tree nodes. '#' is drawn in the
- * main colour (branch colour / grade colour), '+' in the bright highlight.
+ * 11x11 pixel-art icons for the hero window: tree nodes, weapons, armour pieces, items and
+ * knowledge seals. '#' is drawn in the main colour (branch colour / item tint / grade colour),
+ * '+' in the bright highlight.
  */
-final class TreeIcons {
-    static final int SIZE = 11;
+public final class TreeIcons {
+    public static final int SIZE = 11;
 
     private static final Map<String, String[]> ICONS = new HashMap<>();
 
     static {
+        // ---- weapons ----
+        ICONS.put("hands", new String[]{
+                "..#.#.#.#..",
+                "..#.#.#.#..",
+                "..#.#.#.#..",
+                ".##.#.#.##.",
+                "#+++#++++#.",
+                "#++++++++#.",
+                "#++++++++#.",
+                ".#++++++#..",
+                ".#++++++#..",
+                "..#++++#...",
+                "...####....",
+        });
+        ICONS.put("wand", new String[]{
+                ".........#.",
+                "........#+.",
+                ".......#+..",
+                "......#+...",
+                ".....#+....",
+                "....#+.....",
+                "...#+......",
+                "..#+.......",
+                ".#+........",
+                "#+.........",
+                "#..........",
+        });
+        ICONS.put("focus", new String[]{
+                ".....#.....",
+                "....#+#....",
+                "...#+++#...",
+                "..#++#++#..",
+                ".#++#+#++#.",
+                "#+++#+#+++#",
+                ".#++#+#++#.",
+                "..#++#++#..",
+                "...#+++#...",
+                "....#+#....",
+                ".....#.....",
+        });
+        // ---- armour ----
+        ICONS.put("hood", new String[]{
+                ".....#.....",
+                "....###....",
+                "...#####...",
+                "..##+++##..",
+                ".##+++++##.",
+                ".#++###++#.",
+                ".#++###++#.",
+                ".##+++++##.",
+                "..#+++++#..",
+                "..##+++##..",
+                "...#####...",
+        });
+        ICONS.put("circlet", new String[]{
+                ".....#.....",
+                "....#+#....",
+                "...#+++#...",
+                "..#+++++#..",
+                ".#########.",
+                "#+++++++++#",
+                ".#########.",
+                "...........",
+                "...........",
+                "...........",
+                "...........",
+        });
+        ICONS.put("robe", new String[]{
+                "...#####...",
+                "..#+++++#..",
+                ".#++#+#++#.",
+                ".#++#+#++#.",
+                "#+++#+#+++#",
+                "#+++#+#+++#",
+                "#+++###+++#",
+                "#+++++++++#",
+                "#+++++++++#",
+                "#+++++++++#",
+                "###########",
+        });
+        ICONS.put("coat", new String[]{
+                "..##...##..",
+                ".#++#.#++#.",
+                ".#++###++#.",
+                ".#+++++++#.",
+                "#+++++++++#",
+                "#+#######+#",
+                "#+++++++++#",
+                ".#+++++++#.",
+                ".#+++#+++#.",
+                "#++++#++++#",
+                "#++++#++++#",
+        });
+        ICONS.put("trousers", new String[]{
+                "...........",
+                "..#######..",
+                ".#+++++++#.",
+                ".#+++#+++#.",
+                ".#+++#+++#.",
+                ".#+++#+++#.",
+                ".#+++#+++#.",
+                ".#+++#+++#.",
+                ".#+++#+++#.",
+                ".#++.#++.#.",
+                ".##.....##.",
+        });
+        ICONS.put("greaves", new String[]{
+                "..###.###..",
+                ".#+++#+++#.",
+                ".#+##+##+#.",
+                ".#+++#+++#.",
+                ".#+++#+++#.",
+                ".#+++#+++#.",
+                "..#++#++#..",
+                "..#++#++#..",
+                "..#+##+##..",
+                "..#++#++#..",
+                "...##.##...",
+        });
+        ICONS.put("boots", new String[]{
+                "...........",
+                "..##...##..",
+                ".#++#.#++#.",
+                ".#++#.#++#.",
+                ".#++#.#++#.",
+                ".#++#.#++#.",
+                ".#++#.#++#.",
+                "#+++#.#+++#",
+                "#+++#.#+++#",
+                "#####.#####",
+                "...........",
+        });
+        // ---- consumables ----
+        ICONS.put("apple", new String[]{
+                "......#....",
+                ".....#+#...",
+                "...####....",
+                "..#+++##...",
+                ".#++++++#..",
+                ".#++++++#..",
+                ".#++++++#..",
+                ".#++++++#..",
+                "..#++++#...",
+                "...####....",
+                "...........",
+        });
+        ICONS.put("bread", new String[]{
+                "...........",
+                "...........",
+                "...####....",
+                "..#++++##..",
+                ".#+#+++++#.",
+                "#++#++++++#",
+                "#+++++++++#",
+                "#+++++++++#",
+                ".#########.",
+                "...........",
+                "...........",
+        });
         ICONS.put("flame", new String[]{
                 ".....#.....",
                 "....##.....",
@@ -481,17 +641,28 @@ final class TreeIcons {
     }
 
     /** Draws the icon with its 11x11 box's bottom-left corner at integer (x, y). Unknown ids draw nothing. */
-    static void draw(SpriteBatch batch, TextureRegion white, String id, int x, int y, Color main, Color hi) {
+    public static void draw(SpriteBatch batch, TextureRegion white, String id, int x, int y, Color main, Color hi) {
+        drawScaled(batch, white, id, x, y, 1f, main, hi);
+    }
+
+    /** Draws the icon scaled up by {@code px} logical pixels per icon pixel (box = 11*px square). */
+    public static void drawScaled(SpriteBatch batch, TextureRegion white, String id, float x, float y, float px,
+                                  Color main, Color hi) {
         String[] rows = ICONS.get(id);
         if (rows == null) return;
         for (int r = 0; r < SIZE && r < rows.length; r++) {
             String row = rows[r];
-            int py = y + SIZE - 1 - r;
+            float py = y + (SIZE - 1 - r) * px;
             for (int c = 0; c < SIZE && c < row.length(); c++) {
                 char ch = row.charAt(c);
-                if (ch == '#') Draw.rect(batch, white, x + c, py, 1f, 1f, main);
-                else if (ch == '+') Draw.rect(batch, white, x + c, py, 1f, 1f, hi);
+                if (ch == '#') Draw.rect(batch, white, x + c * px, py, px, px, main);
+                else if (ch == '+') Draw.rect(batch, white, x + c * px, py, px, px, hi);
             }
         }
+    }
+
+    /** True when an icon with this id exists. */
+    public static boolean has(String id) {
+        return ICONS.containsKey(id);
     }
 }

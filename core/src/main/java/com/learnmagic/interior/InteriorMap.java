@@ -329,7 +329,11 @@ public final class InteriorMap {
         prop("hanging_lamp", 186f, 262f);
         // more life: Bran's cloak on a rack, tool chest, crate, spare barrel, coal sack, broom, stool
         solidCircle(prop("coat_rack", 40f, 288f), 4f, 0f, false);
-        solid(prop("chest", 514f, 290f), 26f, 10f, -2f, true);
+        Prop forgeChest = prop("chest", 514f, 290f);
+        forgeChest.name = "chest_forge";
+        solid(forgeChest, 26f, 10f, -2f, true);
+        clickable(forgeChest, 16f, 26f, "prop.chest.name", "prop.chest.notice");
+        forgeChest.actionKey = "act.chest";
         solid(prop("crate_small", 54f, 258f), 16f, 8f, -2f, false);
         solidCircle(prop("barrel", 618f, 244f), 5f, 0f, false);
         solidCircle(prop("sack", 612f, 92f), 5f, 0f, false);
@@ -418,56 +422,99 @@ public final class InteriorMap {
     }
 
     // =========================================================================
-    // SCHOOL — blue-grey stone, purple banners, director's desk
+    // SCHOOL — two halls under one roof: the weapon hall (spell seals) on the left,
+    // the rune hall (rune seals) on the right, the headmaster's apse and the Altar of
+    // the Elements between them. The old rune circle is gone.
     // =========================================================================
 
     private void buildSchool() {
         lighting.setAmbient(0.39f, 0.37f, 0.50f);
         addDoor(352f);
-        decal("runering", 300f, 104f);
-        decal("moon_shaft", 166f, 176f);
+        decal("rug_red", 300f, 64f);
+        decal("moon_shaft", 206f, 186f);
+        decal("moon_shaft", 492f, 186f);
 
-        // back wall (left half): fireplace, stairs to the dark upper floor, window, banner, blackboard
-        glazedHearth(84f);
-        solid(prop("school_stairs", 148f, 300f), 48f, 14f, -2f, false);
-        wall("window_arch", 212f, 312f);
-        wall("school_banner", 264f, 310f);
-        wall("school_board", 330f, 314f);
-        Prop cabinet = prop("school_cabinet", 398f, 302f);
+        // ---- back wall: weapon hall (left) ----
+        glazedHearth(56f);
+        wall("window_arch", 122f, 312f);
+        wall("hall_banner_weapon", 182f, 312f);
+        wall("school_board", 250f, 318f);
+        // ---- back wall: headmaster's apse (centre) ----
+        wall("school_banner", 352f, 312f);
+        // ---- back wall: rune hall (right) ----
+        wall("window_arch", 452f, 312f);
+        wall("hall_banner_rune", 508f, 312f);
+        Prop cabinet = prop("school_cabinet", 566f, 302f);
         solid(cabinet, 40f, 12f, -2f, true);
         clickable(cabinet, 23f, 66f, "prop.cabinet.name", "prop.cabinet.notice");
+        // stairs to the dark upper floor + the hooded dark mentor beside them
+        solid(prop("school_stairs", 650f, 300f), 48f, 14f, -2f, false);
+        addNpcRegion(art.interior("npc_dark"), 650f, 262f, "dark", "npc.dark.name");
 
-        // director's desk + Silas behind it
-        Prop desk = prop("school_desk", 352f, 204f);
-        solid(desk, 64f, 14f, -2f, true);
-        addNpcRegion(art.npcDirector, 352f, 240f, "director", "npc.director.name");
-        // the dark mentor: a hooded figure by the stairs to the dark upper floor (dark magic lessons)
-        addNpcRegion(art.interior("npc_dark"), 150f, 264f, "dark", "npc.dark.name");
-        Light2D deskCandle = lamp(362f, 236f, 52f, 0.58f, 1.2f);
-        deskCandle.castShadows = false;
-        // more life: plants in the corners, Sylas's coat on a rack, a mail sack and a crate by the board, broom
-        solidCircle(prop("plant", 38f, 280f), 4f, 0f, false);
-        solidCircle(prop("plant", 668f, 280f), 4f, 0f, false);
-        solidCircle(prop("coat_rack", 188f, 290f), 4f, 0f, false);
-        solidCircle(prop("sack", 464f, 278f), 5f, 0f, false);
-        solid(prop("crate_small", 498f, 280f), 16f, 8f, -2f, false);
-        prop("broom", 694f, 288f);
-
-        // student pupits: two columns each side of the central aisle
-        float[] px = {236f, 300f, 404f, 468f};
-        float[] py = {150f, 96f};
-        for (float y : py) {
-            for (float x : px) {
-                Prop p = prop("school_pupit", x, y);
-                solid(p, 30f, 11f, -2f, true);
-            }
+        // ---- partition walls splitting the room into the two halls and the apse ----
+        for (float px : new float[]{300f, 404f}) {
+            Prop part = prop("school_partition", px, 196f);
+            part.sortY = 197f;
+            colliders.addRect(px - 12f, 194f, 24f, 112f);
+            lighting.addRect(px - 12f, 194f, 24f, 112f);
         }
 
-        // lights
-        glow(84f, 354f, 172f, 1.0f, 0.6f, 0.32f, 1.05f, 1.5f);              // fireplace
-        glow(398f, 356f, 62f, 0.62f, 0.6f, 1.0f, 0.58f, 0.5f);              // orb cabinet
-        glow(352f, 136f, 86f, 0.55f, 0.5f, 1.0f, 0.36f, 0.4f);              // floor rune ring
-        windowLight(206f, 228f, 74f, 0.48f);
+        // ---- Altar of the Elements (centre aisle): the ritual of the element starts here ----
+        Prop altar = prop("school_altar", 352f, 132f);
+        solidCircle(altar, 11f, 1f, false);
+        clickable(altar, 23f, 50f, "prop.altar.name", "prop.altar.notice");
+        altar.actionKey = "act.altar";
+
+        // ---- headmaster's desk + director Silas behind it (centre apse) ----
+        Prop desk = prop("school_desk", 352f, 222f);
+        solid(desk, 64f, 14f, -2f, true);
+        addNpcRegion(art.npcDirector, 352f, 258f, "director", "npc.director.name");
+        Light2D deskCandle = lamp(362f, 254f, 52f, 0.58f, 1.2f);
+        deskCandle.castShadows = false;
+
+        // ---- the desks of the two halls: three columns in two rows on each side ----
+        float[] rows = {182f, 102f};
+        float[] weaponCols = {88f, 164f, 240f};
+        float[] runeCols = {464f, 540f, 616f};
+        for (float y : rows) {
+            for (float x : weaponCols) addHallDesk("desk_weapon", x, y);
+            for (float x : runeCols) addHallDesk("desk_rune", x, y);
+        }
+
+        // ---- more life: plants, a coat rack on the left wall, crates by the board ----
+        solidCircle(prop("plant", 20f, 286f), 4f, 0f, false);
+        solidCircle(prop("plant", 686f, 286f), 4f, 0f, false);
+        solidCircle(prop("coat_rack", 24f, 250f), 4f, 0f, false);
+        solid(prop("crate_small", 284f, 270f), 14f, 8f, -2f, false);
+        solidCircle(prop("sack", 424f, 272f), 5f, 0f, false);
+        Prop schoolChest = prop("chest", 612f, 286f);
+        schoolChest.name = "chest_school";
+        solid(schoolChest, 26f, 10f, -2f, true);
+        clickable(schoolChest, 16f, 26f, "prop.chest.name", "prop.chest.notice");
+        schoolChest.actionKey = "act.chest";
+        prop("broom", 686f, 120f);
+
+        // ---- lights ----
+        glow(56f, 350f, 172f, 1.0f, 0.6f, 0.32f, 1.05f, 1.5f);              // weapon hall hearth
+        glow(352f, 166f, 86f, 1.0f, 0.9f, 0.72f, 0.62f, 0.6f);              // altar glow
+        glow(404f, 150f, 54f, 0.62f, 0.52f, 1.0f, 0.34f, 0.5f);            // faint violet by the rune hall arch
+        glow(566f, 352f, 62f, 0.62f, 0.6f, 1.0f, 0.58f, 0.5f);             // orb cabinet
+        windowLight(126f, 230f, 74f, 0.48f);
+        windowLight(456f, 230f, 74f, 0.48f);
+        prop("hanging_lamp", 150f, 252f);
+        prop("hanging_lamp", 554f, 252f);
+        lamp(150f, 266f, 104f, 0.96f, 1.1f);
+        lamp(554f, 266f, 104f, 0.96f, 1.1f);
+    }
+
+    /** One pupil desk of the school halls: weapon-hall desks teach spells, rune-hall desks teach runes. */
+    private void addHallDesk(String kind, float x, float y) {
+        Prop p = prop("school_pupit", x, y);
+        p.name = kind;
+        solid(p, 30f, 11f, -2f, true);
+        clickable(p, 19f, 34f, kind.equals("desk_weapon") ? "prop.desk_weapon.name" : "prop.desk_rune.name",
+                "prop.desk.notice");
+        p.actionKey = kind.equals("desk_weapon") ? "act.desk_weapon" : "act.desk_rune";
     }
 
     private void glazedHearth(float x) {
@@ -510,7 +557,11 @@ public final class InteriorMap {
         solid(prop("crate_small", 44f, 60f), 16f, 8f, -2f, false);
         solid(prop("crate_small", 64f, 62f), 16f, 8f, -2f, false);
         solidCircle(prop("barrel", 632f, 170f), 5f, 0f, false);
-        solid(prop("chest", 516f, 286f), 26f, 10f, -2f, true);
+        Prop trainChest = prop("chest", 516f, 286f);
+        trainChest.name = "chest_training";
+        solid(trainChest, 26f, 10f, -2f, true);
+        clickable(trainChest, 16f, 26f, "prop.chest.name", "prop.chest.notice");
+        trainChest.actionKey = "act.chest";
         solidCircle(prop("stool", 118f, 126f), 4f, 0f, false);
         solidCircle(prop("plant", 642f, 282f), 4f, 0f, false);
         prop("broom", 158f, 290f);

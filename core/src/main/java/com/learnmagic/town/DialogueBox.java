@@ -8,6 +8,7 @@ import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.MathUtils;
 import com.learnmagic.core.LearnMagicGame;
 import com.learnmagic.gfx.Draw;
+import com.learnmagic.gfx.PixelText;
 
 import java.util.ArrayList;
 
@@ -368,17 +369,6 @@ public final class DialogueBox {
     }
 
     private void text(SpriteBatch batch, BitmapFont font, String s, float x, float y, Color color, boolean shadow) {
-        if (s == null || s.isEmpty()) return;
-        float rx = Math.round(x);
-        float ry = Math.round(y);
-        if (shadow) {
-            font.setColor(0.04f, 0.03f, 0.06f, color.a * 0.9f);
-            measure.setText(font, s);
-            font.draw(batch, measure, rx + 1f, ry - 1f);
-        }
-        font.setColor(color);
-        measure.setText(font, s);
-        font.draw(batch, measure, rx, ry);
-        font.setColor(Color.WHITE);
+        PixelText.draw(batch, measure, font, s, x, y, color, shadow);
     }
 }

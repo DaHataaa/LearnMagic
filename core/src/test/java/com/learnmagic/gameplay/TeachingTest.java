@@ -101,7 +101,7 @@ class TeachingTest {
             assertNotNull(el, r.id + " has an unknown element " + r.element);
             assertTrue(r.glyph != null && r.glyph.length >= 2, r.id + " needs a traceable glyph");
             assertTrue(r.manaCost > 0 && r.damage > 0);
-            assertTrue("lance".equals(r.archetype) || "nova".equals(r.archetype), r.id + " archetype");
+            assertTrue("lance".equals(r.archetype) || "nova".equals(r.archetype) || "wave".equals(r.archetype), r.id + " archetype");
             assertTrue(r.effect == null || r.effect.isEmpty() || DATA.effect(r.effect) != null, r.id + " unknown effect");
             if ("lance".equals(r.archetype)) {
                 assertNotNull(TeachingTest.class.getResource("/art/" + r.sprite + ".png"), r.id + " sprite " + r.sprite);
@@ -252,13 +252,21 @@ class TeachingTest {
     @Test
     void teachingTextsExistInBothLanguages() {
         String[] fixed = {
-                "element.dark", "act.ritual", "ritual.title", "ritual.subtitle", "ritual.gift", "ritual.confirm", "ritual.hint",
-                "slots.empty", "slots.emptySpell", "slots.emptyRune", "slots.lockedHint",
-                "dlg.director.greet.ritual", "dlg.lesson.t", "dlg.learn.done", "dlg.learn.already",
+                "element.dark", "act.altar", "ritual.title", "ritual.subtitle", "ritual.gift", "ritual.confirm", "ritual.hint",
+                "slots.empty", "slots.emptySpell", "slots.emptyRune",
+                "dlg.director.greet.ritual", "dlg.director.halls.t", "dlg.director.halls.1", "dlg.director.halls.2", "dlg.director.halls.3",
                 "npc.dark.name", "dlg.dark.greet", "dlg.dark.about.t", "dlg.dark.about.1", "dlg.dark.about.2",
                 "dlg.dark.lands.t", "dlg.dark.lands.1", "dlg.dark.lands.2", "dlg.dark.travel.t", "dlg.dark.wait.t",
-                "dlg.dark.wait.1", "dlg.dark.lesson.t", "dlg.dark.need", "dlg.dark.learned",
-                "book.dark.title", "book.dark.body"
+                "dlg.dark.wait.1", "dlg.dark.seals.t", "dlg.dark.seals.1", "dlg.dark.seals.2",
+                "book.dark.title", "book.dark.body",
+                "prop.altar.name", "prop.altar.notice", "prop.desk_weapon.name", "prop.desk_rune.name",
+                "act.desk_weapon", "act.desk_rune", "act.chest", "prop.chest.name",
+                "seal.kind.spell", "seal.kind.rune", "seal.difficulty", "seal.cost.dark", "seal.state.known",
+                "seal.state.here", "seal.btn.cognize", "seal.need.element", "seal.need.prev", "seal.need.dark",
+                "seal.need.desk.spell", "seal.need.desk.rune", "seal.hint.trace", "seal.result.ok", "seal.result.fail",
+                "seal.toast.learned", "seal.belt.spells", "seal.belt.runes", "seal.belt.hint.spells", "seal.belt.hint.runes",
+                "desk.weapon.banner", "desk.runes.banner", "desk.weapon.here", "desk.runes.here", "desk.weapon.other", "desk.runes.other",
+                "hero.title", "hero.bag", "hero.totals", "hero.slotPick"
         };
         for (String lang : new String[]{"ru", "en"}) {
             JsonValue root = readJson("/i18n/" + lang + ".json");
@@ -273,14 +281,6 @@ class TeachingTest {
                     if (v == null || v.asString().trim().isEmpty()) missing.add("ritual." + el + suffix);
                 }
             }
-            for (String lesson : new String[]{"bloom.1", "bloom.2", "bloom.3", "lance.1", "lance.2", "lance.3", "ring.1", "ring.2", "ring.3"}) {
-                JsonValue v = root.get("dlg.director.lesson." + lesson);
-                if (v == null || v.asString().trim().isEmpty()) missing.add("dlg.director.lesson." + lesson);
-            }
-            for (String lesson : new String[]{"spell.1", "spell.2", "rune.1", "rune.2"}) {
-                JsonValue v = root.get("dlg.dark.lesson." + lesson);
-                if (v == null || v.asString().trim().isEmpty()) missing.add("dlg.dark.lesson." + lesson);
-            }
             for (SpellDef s : DATA.spells) {
                 need(root, missing, s.nameKey);
                 need(root, missing, s.descKey);
@@ -290,10 +290,9 @@ class TeachingTest {
                 need(root, missing, r.descKey);
             }
             assertEquals(new ArrayList<String>(), missing, "missing texts in " + lang);
-            assertTrue(root.get("dlg.lesson.t").asString().contains("{0}"));
-            assertTrue(root.get("dlg.dark.lesson.t").asString().contains("{1}"));
-            assertTrue(root.get("dlg.learn.done").asString().contains("{0}"));
-            assertTrue(root.get("dlg.dark.need").asString().contains("{2}"));
+            assertTrue(root.get("seal.need.prev").asString().contains("{0}"));
+            assertTrue(root.get("seal.need.dark").asString().contains("{0}") && root.get("seal.need.dark").asString().contains("{1}"));
+            assertTrue(root.get("seal.cost.dark").asString().contains("{0}"));
         }
     }
 

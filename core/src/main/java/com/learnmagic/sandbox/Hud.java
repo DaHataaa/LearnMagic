@@ -14,6 +14,7 @@ import com.learnmagic.data.SpellDef;
 import com.learnmagic.gameplay.RuneMatcher;
 import com.learnmagic.gameplay.TreeDef;
 import com.learnmagic.gfx.Art;
+import com.learnmagic.gfx.PixelText;
 import com.learnmagic.gfx.Colors;
 import com.learnmagic.gfx.Draw;
 import com.learnmagic.gfx.Fonts;
@@ -52,7 +53,7 @@ public final class Hud {
     // Global "Trees" button (top-left in town / interiors, under the HP/MP panel in combat)
     // =========================================================================
 
-    public static final float TREE_BTN_W = 94f, TREE_BTN_H = 26f;
+    public static final float TREE_BTN_W = 104f, TREE_BTN_H = 26f;
 
     /** Logical HUD rect {x, y, w, h} of the trees button; {@code sandbox} moves it under the HP/MP panel. */
     public float[] treeButtonRect(float viewWidth, boolean sandbox) {
@@ -76,7 +77,6 @@ public final class Hud {
         Draw.rect(batch, art.white, x, y, w, h, tmp.set(0.075f, 0.06f, 0.09f, hover ? 0.95f : 0.86f));
         Draw.frame(batch, art.white, x, y, w, h, 1f,
                 hover ? tmp.set(1f, 0.86f, 0.52f, 0.95f) : tmp.set(0.78f, 0.66f, 0.48f, 0.5f));
-        if (hover) Draw.rect(batch, art.white, x + 3f, y + h - 5f, w - 6f, 1f, tmp.set(1f, 0.9f, 0.66f, 0.35f));
         // mini tree: a golden root with three branch nodes (ember, gold, violet)
         float ix = x + 15f, iy = y + h * 0.5f - 1f;
         Draw.pixelLine(batch, art.white, ix, iy - 3f, ix - 5.5f, iy + 4.5f, 1, tmp.set(1f, 0.66f, 0.32f, 0.9f));
@@ -87,7 +87,7 @@ public final class Hud {
         Draw.filledCircle(batch, art.white, ix + 0.5f, iy + 7f, 2.2f, tmp.set(1f, 0.86f, 0.52f, 1f));
         Draw.filledCircle(batch, art.white, ix + 6f, iy + 4f, 2f, tmp.set(0.78f, 0.62f, 1f, 1f));
         Draw.rect(batch, art.white, Math.round(ix) - 1, Math.round(iy - 5f), 2f, 2f, tmp.set(1f, 0.98f, 0.86f, 0.9f));
-        text(batch, fonts.small, loc.t("hud.trees"), x + 28f, y + h - 7f,
+        text(batch, fonts.small, loc.t("hud.trees"), x + 27f, y + h - 7f,
                 hover ? tmp.set(1f, 0.94f, 0.78f, 1f) : tmp.set(0.94f, 0.87f, 0.74f, 0.96f), true);
         if (TreeDef.anyTreeAffordable(run)) {
             float p = 0.62f + 0.38f * MathUtils.sin(time * 4.6f);
@@ -533,24 +533,11 @@ public final class Hud {
     // =========================================================================
 
     private void text(SpriteBatch batch, BitmapFont font, String s, float x, float y, Color color, boolean shadow) {
-        if (s == null || s.isEmpty()) return;
-        float rx = Math.round(x);
-        float ry = Math.round(y);
-        if (shadow) {
-            font.setColor(0.04f, 0.03f, 0.06f, color.a * 0.9f);
-            layout.setText(font, s);
-            font.draw(batch, layout, rx + 1f, ry - 1f);
-        }
-        font.setColor(color);
-        layout.setText(font, s);
-        font.draw(batch, layout, rx, ry);
-        font.setColor(Color.WHITE);
+        PixelText.draw(batch, layout, font, s, x, y, color, shadow);
     }
 
     private void textCentered(SpriteBatch batch, BitmapFont font, String s, float cx, float y, Color color, boolean shadow) {
-        if (s == null || s.isEmpty()) return;
-        layout.setText(font, s);
-        text(batch, font, s, Math.round(cx - layout.width * 0.5f), y, color, shadow);
+        PixelText.centered(batch, layout, font, s, cx, y, color, shadow);
     }
 
     private void textRight(SpriteBatch batch, BitmapFont font, String s, float rightX, float y, Color color, boolean shadow) {

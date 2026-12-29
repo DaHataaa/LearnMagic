@@ -67,6 +67,12 @@ public final class LearnMagicGame extends Game {
         run = RunState.loadOrNew(options.freshRun || (options.demo && !options.keepRun));
         // knowledge: drop unknown ids; a run that already chose its element always knows its bolt
         com.learnmagic.gameplay.Teaching.normalize(run, data);
+        // dev: --items a,b,c puts items into the bag (screenshots / flow checks)
+        if (options.giveItems != null && !options.giveItems.isEmpty()) {
+            for (String id : options.giveItems.split(",")) {
+                com.learnmagic.gameplay.Items.add(run, id.trim());
+            }
+        }
         // a normal launch starts at the main menu; dev scenes / --demo / --menu-less flags go straight into the game
         boolean menuFirst = options.menu || (options.scene == null && !options.demo);
         if (menuFirst) {
@@ -100,11 +106,11 @@ public final class LearnMagicGame extends Game {
                 String bolt = com.learnmagic.gameplay.Teaching.boltSpell(data, run.elementId);
                 String bloom = com.learnmagic.gameplay.Teaching.bloomSpell(data, run.elementId);
                 String lance = com.learnmagic.gameplay.Teaching.lanceRune(data, run.elementId);
-                String ring = com.learnmagic.gameplay.Teaching.ringRune(data, run.elementId);
+                String wave = com.learnmagic.gameplay.Teaching.waveRune(data, run.elementId);
                 if (bolt != null) run.spellSlots.add(bolt);
                 if (bloom != null) run.spellSlots.add(bloom);
                 if (lance != null) run.runeSlots.add(lance);
-                if (ring != null) run.runeSlots.add(ring);
+                if (wave != null) run.runeSlots.add(wave);
             }
         }
         if ("town".equals(scene)) {
@@ -118,7 +124,11 @@ public final class LearnMagicGame extends Game {
             setScreen(new ShopScreen(this, options, true, 444f, 214f));
         } else if ("tree".equals(scene)) {
             run.savedAt = "town";
-            setScreen(new TreeScreen(this, options, null, 236f, 166f));
+            int treeTab = TreeScreen.TAB_SUMMARY;
+            if ("core".equals(options.treeTab)) treeTab = TreeScreen.TAB_CORE;
+            else if ("weapon".equals(options.treeTab)) treeTab = TreeScreen.TAB_WEAPON;
+            else if ("runes".equals(options.treeTab)) treeTab = TreeScreen.TAB_RUNES;
+            setScreen(new TreeScreen(this, options, null, 236f, 166f, treeTab, TreeScreen.DESK_NONE));
         } else if ("sigil".equals(scene)) {
             run.savedAt = "int_forge";
             setScreen(new SigilForgeScreen(this, options, 288f, 172f));

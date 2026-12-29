@@ -14,6 +14,7 @@ import com.learnmagic.gfx.Art;
 import com.learnmagic.gfx.Colors;
 import com.learnmagic.gfx.Draw;
 import com.learnmagic.gfx.Fx;
+import com.learnmagic.gfx.HeroLook;
 
 /** Draws the sandbox world in pixel-perfect 480x270 world space. */
 public final class WorldRenderer {
@@ -167,7 +168,7 @@ public final class WorldRenderer {
                     drawProp(batch, it.prop);
                     break;
                 case K_PLAYER:
-                    drawPlayer(batch, pl, time);
+                    drawPlayer(batch, pl, world, time);
                     break;
                 case K_ENEMY:
                     drawEnemy(batch, it.enemy, time);
@@ -226,6 +227,7 @@ public final class WorldRenderer {
         if (world.runeDrawing != null) {
             drawRuneGlow(batch, world.runeDrawing);
         }
+        drawWaves(batch, world);
         fx.drawAdditive(batch);
         batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
         batch.setColor(Color.WHITE);
@@ -243,6 +245,24 @@ public final class WorldRenderer {
 
         // aim reticle
         drawReticle(batch, world, time);
+        batch.setColor(Color.WHITE);
+    }
+
+    /** Ultimate wave runes: expanding glowing rings (additive pass). */
+    private void drawWaves(SpriteBatch batch, SandboxWorld world) {
+        for (int i = 0; i < world.waves.size; i++) {
+            SandboxWorld.Wave w = world.waves.get(i);
+            if (w.delay > 0f) continue;
+            float r = Math.min(w.maxRadius, w.speed * w.age);
+            float t = Math.min(1f, w.age * w.speed / w.maxRadius);
+            float a = 1f - 0.72f * t;
+            // wide soft band, crisp outer edge, hot inner line
+            Draw.pixelCircle(batch, art.white, w.x, w.y, r, 7, tmp.set(w.cr, w.cg, w.cb, 0.16f * a));
+            Draw.pixelCircle(batch, art.white, w.x, w.y, r - 2f, 4, tmp.set(w.cr, w.cg, w.cb, 0.34f * a));
+            Draw.pixelCircle(batch, art.white, w.x, w.y, r - 5f, 2, tmp.set(Math.min(1f, w.cr + 0.2f), Math.min(1f, w.cg + 0.18f),
+                    Math.min(1f, w.cb + 0.2f), 0.6f * a));
+            Draw.pixelCircle(batch, art.white, w.x, w.y, r - 8f, 1, tmp.set(1f, 0.95f, 0.84f, 0.5f * a));
+        }
         batch.setColor(Color.WHITE);
     }
 
@@ -302,7 +322,7 @@ public final class WorldRenderer {
         }
     }
 
-    private void drawPlayer(SpriteBatch batch, Player p, float time) {
+    private void drawPlayer(SpriteBatch batch, Player p, SandboxWorld world, float time) {
         // flicker during post-respawn invulnerability
         if (p.invuln > 0.35f && ((int) (time * 14f) & 1) == 0) return;
         int row = p.moving ? p.animDir : p.facingDir;
@@ -325,6 +345,8 @@ public final class WorldRenderer {
         }
         batch.draw(reg, x, y);
         batch.setColor(Color.WHITE);
+        // armour pieces on top of the hero sprite (the same overlay as in the hero window)
+        HeroLook.drawArmor(batch, art.white, x, y, 1f, world.run, tmp);
     }
 
     private void drawEnemy(SpriteBatch batch, Enemy e, float time) {

@@ -16,14 +16,6 @@ public final class RuneMods {
     public float lanceLifePct;
     /** Lance rune throws two extra lances in a fan (55% damage). */
     public boolean tripleLance;
-    /** Extra trace time of every rune (+%). */
-    public float traceTimePct;
-    /** Success threshold reduction in percentage points (3 = -0.03). */
-    public float easePts;
-    /** Extra slowdown while tracing a rune, in percentage points (6 = 0.06 slower). */
-    public float focusPts;
-    /** Any successful rune gets the maximum power and +15% on top. */
-    public boolean perfect;
     /** Radius of the ring rune (+%). */
     public float novaRadiusPct;
     /** Damage of the ring rune (+%). */
@@ -32,6 +24,22 @@ public final class RuneMods {
     public float novaKnockPct;
     /** Ring rune deals +20% damage and repeats as a second ring at 50%. */
     public boolean secondNova;
+    /** Radius of the ultimate wave runes (+%). */
+    public float waveRadiusPct;
+    /** Damage of the ultimate wave runes (+%). */
+    public float waveDmgPct;
+    /** Knockback of the ultimate wave runes (+%). */
+    public float waveKnockPct;
+    /** The wave rolls over the field a second time at 60% damage. */
+    public boolean waveEcho;
+    /** Extra trace time of every rune (+%). */
+    public float traceTimePct;
+    /** Success threshold reduction in percentage points (3 = -0.03). */
+    public float easePts;
+    /** Extra slowdown while tracing a rune, in percentage points (6 = 0.06 slower). */
+    public float focusPts;
+    /** Any successful rune gets the maximum power and +15% on top. */
+    public boolean perfect;
 
     public RuneMods() {
     }
@@ -54,14 +62,18 @@ public final class RuneMods {
             case RuneTree.ST_LANCE_DMG: lanceDmgPct += v; break;
             case RuneTree.ST_LANCE_LIFE: lanceLifePct += v; break;
             case RuneTree.ST_TRIPLE_LANCE: tripleLance = tripleLance || v > 0f; break;
-            case RuneTree.ST_TRACE_TIME: traceTimePct += v; break;
-            case RuneTree.ST_EASE: easePts += v; break;
-            case RuneTree.ST_FOCUS: focusPts += v; break;
-            case RuneTree.ST_PERFECT: perfect = perfect || v > 0f; break;
             case RuneTree.ST_NOVA_RADIUS: novaRadiusPct += v; break;
             case RuneTree.ST_NOVA_DMG: novaDmgPct += v; break;
             case RuneTree.ST_NOVA_KNOCK: novaKnockPct += v; break;
             case RuneTree.ST_SECOND_NOVA: secondNova = secondNova || v > 0f; break;
+            case RuneTree.ST_WAVE_RADIUS: waveRadiusPct += v; break;
+            case RuneTree.ST_WAVE_DMG: waveDmgPct += v; break;
+            case RuneTree.ST_WAVE_KNOCK: waveKnockPct += v; break;
+            case RuneTree.ST_WAVE_ECHO: waveEcho = waveEcho || v > 0f; break;
+            case RuneTree.ST_TRACE_TIME: traceTimePct += v; break;
+            case RuneTree.ST_EASE: easePts += v; break;
+            case RuneTree.ST_FOCUS: focusPts += v; break;
+            case RuneTree.ST_PERFECT: perfect = perfect || v > 0f; break;
             default: break;
         }
     }
@@ -73,14 +85,18 @@ public final class RuneMods {
             case RuneTree.ST_LANCE_DMG: return lanceDmgPct;
             case RuneTree.ST_LANCE_LIFE: return lanceLifePct;
             case RuneTree.ST_TRIPLE_LANCE: return tripleLance ? 1f : 0f;
-            case RuneTree.ST_TRACE_TIME: return traceTimePct;
-            case RuneTree.ST_EASE: return easePts;
-            case RuneTree.ST_FOCUS: return focusPts;
-            case RuneTree.ST_PERFECT: return perfect ? 1f : 0f;
             case RuneTree.ST_NOVA_RADIUS: return novaRadiusPct;
             case RuneTree.ST_NOVA_DMG: return novaDmgPct;
             case RuneTree.ST_NOVA_KNOCK: return novaKnockPct;
             case RuneTree.ST_SECOND_NOVA: return secondNova ? 1f : 0f;
+            case RuneTree.ST_WAVE_RADIUS: return waveRadiusPct;
+            case RuneTree.ST_WAVE_DMG: return waveDmgPct;
+            case RuneTree.ST_WAVE_KNOCK: return waveKnockPct;
+            case RuneTree.ST_WAVE_ECHO: return waveEcho ? 1f : 0f;
+            case RuneTree.ST_TRACE_TIME: return traceTimePct;
+            case RuneTree.ST_EASE: return easePts;
+            case RuneTree.ST_FOCUS: return focusPts;
+            case RuneTree.ST_PERFECT: return perfect ? 1f : 0f;
             default: return 0f;
         }
     }
@@ -109,6 +125,18 @@ public final class RuneMods {
 
     public float novaKnockMul() {
         return Math.max(0.2f, 1f + novaKnockPct / 100f);
+    }
+
+    public float waveRadiusMul() {
+        return Math.max(0.3f, 1f + waveRadiusPct / 100f);
+    }
+
+    public float waveDmgMul() {
+        return Math.max(0.2f, 1f + waveDmgPct / 100f);
+    }
+
+    public float waveKnockMul() {
+        return Math.max(0.2f, 1f + waveKnockPct / 100f);
     }
 
     public float traceTimeMul() {

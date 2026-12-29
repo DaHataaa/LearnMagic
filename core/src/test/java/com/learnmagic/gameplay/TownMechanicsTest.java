@@ -5,11 +5,14 @@ import com.learnmagic.town.LibraryBook;
 import com.learnmagic.town.ShopItems;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Pure-logic checks for the town mechanics: shop purchases, knowledge (orb conversion lives in OrbCraftingTest). */
+/** Pure-logic checks for the town mechanics: the shop (goods go into the bag) and library knowledge. */
 class TownMechanicsTest {
 
     @Test
@@ -20,8 +23,6 @@ class TownMechanicsTest {
         assertEquals(7, run.totalOrbs(), "failed spend must not change anything");
         assertTrue(run.spendElementOrbs(5));
         assertEquals(2, run.totalOrbs());
-        // taken from the largest stacks first: water loses 3, air loses 1, and the last one is taken
-        // from the first stack that is still the largest at that moment
         assertEquals(0, run.elementOrbs[0]);
         assertEquals(1, run.elementOrbs[1]);
         assertEquals(1, run.elementOrbs[3]);
@@ -32,33 +33,82 @@ class TownMechanicsTest {
     }
 
     @Test
-    void shopPurchaseAppliesBonusesAndRespectsLimits() {
-        RunState run = new RunState();
-        ShopItems.Item apple = ShopItems.all()[0];
-        ShopItems.Item bread = ShopItems.all()[1];
+    void shopGoodsGoIntoTheBagAndPayWithOwnElementOrbs() {
+        RunState run = new RunState(); // own element = fire
+        Items.Def apple = Items.byId(Items.APPLE);
+        Items.Def bread = Items.byId(Items.BREAD);
         assertEquals(ShopItems.RESULT_NO_ORBS, ShopItems.buy(run, apple));
+        assertTrue(run.inventory.isEmpty(), "a failed purchase adds nothing");
+        // another element's orbs do not pay: the price is in orbs of the hero's own element
+        run.elementOrbs = new int[]{0, 5, 0, 0};
+        assertEquals(ShopItems.RESULT_NO_ORBS, ShopItems.buy(run, apple));
+        run.elementOrbs = new int[]{2, 5, 0, 0};
+        assertEquals(ShopItems.RESULT_OK, ShopItems.buy(run, apple));
+        assertEquals(1, Items.count(run, Items.APPLE), "the apple is in the bag, not eaten yet");
+        assertEquals(0, run.applesBought);
         assertEquals(0, run.bonusMaxHp);
-        run.elementOrbs[0] = 2;
-        assertEquals(ShopItems.RESULT_OK, ShopItems.buy(run, apple));
-        assertEquals(5, run.bonusMaxHp);
+        assertEquals(0, run.elementOrbs[0]);
+        assertEquals(5, run.elementOrbs[1], "water orbs are untouched");
+        // eating it grants +5 max HP and counts towards the limit of 3
+        assertTrue(Items.use(run, Items.APPLE));
         assertEquals(1, run.applesBought);
-        assertEquals(0, run.totalOrbs());
-        // bread costs 2; give 10 orbs and buy up to the limit
-        run.elementOrbs[1] = 10;
-        for (int i = 0; i < bread.maxCount; i++) {
-            assertEquals(ShopItems.RESULT_OK, ShopItems.buy(run, bread));
-        }
-        assertEquals(ShopItems.RESULT_LIMIT, ShopItems.buy(run, bread));
-        assertEquals(2, run.breadsBought);
-        assertEquals(10, run.bonusMaxMana);
-        assertEquals(6, run.totalOrbs(), "limit hit must not spend orbs");
-        // apples: two more allowed, then capped at 3
+        assertEquals(5, run.bonusMaxHp);
+        assertEquals(0, Items.count(run, Items.APPLE));
+        // apples: two more may be bought; the stock equals the remaining limit
+        run.elementOrbs = new int[]{10, 0, 0, 0};
+        assertEquals(2, ShopItems.stock(run, apple));
         assertEquals(ShopItems.RESULT_OK, ShopItems.buy(run, apple));
         assertEquals(ShopItems.RESULT_OK, ShopItems.buy(run, apple));
+        assertEquals(0, ShopItems.stock(run, apple));
         assertEquals(ShopItems.RESULT_LIMIT, ShopItems.buy(run, apple));
+        assertEquals(2, Items.count(run, Items.APPLE), "two apples wait in one stack");
+        assertTrue(Items.use(run, Items.APPLE));
+        assertTrue(Items.use(run, Items.APPLE));
         assertEquals(3, run.applesBought);
         assertEquals(15, run.bonusMaxHp);
-        assertEquals(2, run.totalOrbs());
+        assertEquals(0, ShopItems.stock(run, apple), "the limit of 3 apples is reached");
+        assertEquals(ShopItems.RESULT_LIMIT, ShopItems.buy(run, apple));
+        // bread: limit of 2 loaves, +5 max mana each
+        run.elementOrbs = new int[]{10, 0, 0, 0};
+        assertEquals(2, ShopItems.stock(run, bread));
+        assertEquals(ShopItems.RESULT_OK, ShopItems.buy(run, bread));
+        assertEquals(ShopItems.RESULT_OK, ShopItems.buy(run, bread));
+        assertEquals(ShopItems.RESULT_LIMIT, ShopItems.buy(run, bread));
+        assertTrue(Items.use(run, Items.BREAD));
+        assertTrue(Items.use(run, Items.BREAD));
+        assertFalse(Items.use(run, Items.BREAD), "nothing left to eat");
+        assertEquals(2, run.breadsBought);
+        assertEquals(10, run.bonusMaxMana);
+        assertEquals(6, run.elementOrbs[0], "only the 4 orbs for the two loaves were spent");
+    }
+
+    @Test
+    void weaponsAndArmourAreSoldOnceAndEquipFromTheBag() {
+        RunState run = new RunState();
+        run.elementOrbs = new int[]{30, 0, 0, 0};
+        Items.Def wand = Items.byId("apprentice_wand");
+        Items.Def hood = Items.byId("apprentice_hood");
+        assertEquals(6, wand.price);
+        assertEquals(1, ShopItems.stock(run, wand));
+        assertEquals(ShopItems.RESULT_OK, ShopItems.buy(run, wand));
+        assertEquals(24, run.elementOrbs[0]);
+        assertEquals(1, Items.count(run, "apprentice_wand"));
+        assertEquals(0, ShopItems.stock(run, wand), "a second wand is not sold while the hero owns one");
+        assertEquals(ShopItems.RESULT_LIMIT, ShopItems.buy(run, wand));
+        assertEquals(24, run.elementOrbs[0], "a refused purchase never spends orbs");
+        // the wand goes from the bag into the hands, bare hands come back conceptually (not in the bag)
+        assertTrue(Items.equipWeapon(run, "apprentice_wand"));
+        assertEquals("apprentice_wand", Items.equippedWeapon(run));
+        assertEquals(0, Items.count(run, "apprentice_wand"));
+        assertEquals(0, Items.count(run, Items.HANDS), "bare hands are never stored in the bag");
+        assertTrue(Items.owns(run, "apprentice_wand"));
+        assertEquals(ShopItems.RESULT_OK, ShopItems.buy(run, hood));
+        assertTrue(Items.equipArmor(run, "apprentice_hood"));
+        assertEquals("apprentice_hood", Items.equippedArmor(run, Items.SLOT_HEAD));
+        // switching back to bare hands returns the wand to the bag; switching to bare hands needs room only when full
+        assertTrue(Items.equipWeapon(run, Items.HANDS));
+        assertEquals("hands", Items.equippedWeapon(run));
+        assertEquals(1, Items.count(run, "apprentice_wand"));
     }
 
     @Test
@@ -76,14 +126,22 @@ class TownMechanicsTest {
     }
 
     @Test
-    void shopItemDefinitionsAreConsistent() {
-        for (ShopItems.Item it : ShopItems.all()) {
-            assertTrue(it.price > 0);
-            assertTrue(it.maxCount >= 1);
-            assertTrue(it.nameKey.startsWith("shop.item."));
-            assertTrue(it.descKey.startsWith("shop.item."));
-            assertTrue(it.boughtKey.startsWith("shop.bought."));
+    void shopCatalogueIsConsistent() {
+        ArrayList<Items.Def> goods = ShopItems.goods();
+        ArrayList<Items.Def> gear = ShopItems.gear();
+        assertEquals(2, goods.size(), "apples and bread");
+        assertEquals(8, gear.size(), "two weapons and six armour pieces");
+        for (Items.Def d : goods) assertTrue(d.consumable() && d.price > 0);
+        for (Items.Def d : gear) {
+            assertTrue(d.price > 0);
+            assertFalse(d.consumable());
+            assertTrue(d.weapon() || d.armor());
         }
+        // every sold item has a unique id and a place in the registry
+        for (Items.Def d : ShopItems.goods()) assertNotNull(Items.byId(d.id));
+        for (Items.Def d : ShopItems.gear()) assertNotNull(Items.byId(d.id));
+        // the weapons come before the armour in the gear tab (weapons first, then head, body, legs, boots)
+        assertTrue(gear.get(0).weapon() && gear.get(1).weapon());
     }
 
     @Test
@@ -92,18 +150,20 @@ class TownMechanicsTest {
             com.badlogic.gdx.utils.JsonValue root = readJson("/i18n/" + lang + ".json");
             String[] fixed = {
                     "act.read", "act.train", "dlg.merchant.buy.t", "dlg.trainer.practice.t",
-                    "shop.title", "shop.buy", "shop.max", "shop.owned", "shop.hint", "shop.noOrbs", "shop.limit",
-                    "shop.power", "shop.bought.apple", "shop.bought.bread", "shop.hint.orbs",
+                    "shop.title", "shop.buy", "shop.owned", "shop.hint", "shop.noOrbs", "shop.limit", "shop.full",
+                    "shop.bought", "shop.left", "shop.hint.orbs", "shop.tab.goods", "shop.tab.gear",
                     "train.title", "train.end", "train.mana", "train.stats",
                     "book.title", "book.close", "book.hint", "book.page", "book.read",
                     "prop.cabinet.notice2", "dlg.journal.knowledge", "dlg.journal.knowledge.none", "dlg.journal.knowledge.count",
-                    "book.dark.title", "book.dark.body", "act.ritual", "ritual.title"
+                    "book.dark.title", "book.dark.body", "act.altar", "ritual.title"
             };
             for (String k : fixed) need(root, lang, k);
-            for (ShopItems.Item it : ShopItems.all()) need(root, lang, it.nameKey, it.descKey, it.boughtKey);
+            for (Items.Def d : ShopItems.goods()) need(root, lang, "item." + d.id + ".name", "item." + d.id + ".desc", "item." + d.id + ".gain");
+            for (Items.Def d : ShopItems.gear()) need(root, lang, "item." + d.id + ".name", "item." + d.id + ".short", "item." + d.id + ".desc");
             for (LibraryBook.Chapter c : LibraryBook.chapters()) need(root, lang, c.titleKey, c.bodyKey);
             // placeholders referenced by code
-            assertTrue(root.get("shop.owned").asString().contains("{0}") && root.get("shop.owned").asString().contains("{1}"));
+            assertTrue(root.get("shop.bought").asString().contains("{0}"));
+            assertTrue(root.get("shop.left").asString().contains("{0}"));
             assertTrue(root.get("train.stats").asString().contains("{2}"));
             assertTrue(root.get("prop.cabinet.notice2").asString().contains("{4}"));
             assertTrue(root.get("dlg.journal.knowledge.count").asString().contains("{1}"));

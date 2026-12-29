@@ -13,33 +13,38 @@ import com.badlogic.gdx.graphics.PixmapIO;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
-import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.utils.BufferUtils;
 import com.badlogic.gdx.utils.ScreenUtils;
 import com.learnmagic.core.LaunchOptions;
 import com.learnmagic.core.LearnMagicGame;
 import com.learnmagic.core.RunState;
+import com.learnmagic.gameplay.CoreTree;
+import com.learnmagic.gameplay.Items;
+import com.learnmagic.gameplay.PlayerMods;
+import com.learnmagic.gameplay.RuneTree;
+import com.learnmagic.gameplay.TreeDef;
+import com.learnmagic.gameplay.WeaponTree;
 import com.learnmagic.gfx.Colors;
 import com.learnmagic.gfx.Draw;
 import com.learnmagic.gfx.Fx;
+import com.learnmagic.gfx.PixelText;
 import com.learnmagic.gfx.PixelViewport;
 import com.learnmagic.interior.InteriorScreen;
+import com.learnmagic.tree.TreeIcons;
+
+import java.util.ArrayList;
 
 /**
- * Marta's shop counter ("Лавка Марты"): buy sturdy apples (+5 max HP) and
- * honey bread (+5 max mana) for elemental orbs of any element. Purchases are
- * permanent for the run, saved immediately and applied to the hero when he next
- * enters the clearing. Orbs are not exchanged here — that happens only at the
- * Orb Crucible in Bran's forge. Opened from Marta's dialogue in the shop or on
- * the town square.
+ * Marta's shop: two tabs ("Товары" — consumables, "Снаряжение" — weapons and armour pieces)
+ * shown as a two-column grid of cards. Prices are paid in orbs of the hero's own element and
+ * the goods go straight into the small bag (see {@link Items}); everything is saved at once.
  */
 public final class ShopScreen extends ScreenAdapter {
-    private static final int VIEW_W = 640;
-    private static final int VIEW_H = 360;
-
+    private static final int VIEW_W = 640, VIEW_H = 360;
     private static final float BACK_X = 12f, BACK_Y = 326f, BACK_W = 100f, BACK_H = 24f;
-    private static final float ROW_H = 74f, ROW_BOX = 66f, ROW_Y0 = 286f;
+    private static final float TAB_X = 12f, TAB_Y = 302f, TAB_W = 86f, TAB_H = 22f, TAB_GAP = 4f;
+    private static final float GRID_TOP = 278f, CARD_H = 57f, CARD_STEP = 61f, COL_GAP = 10f;
 
     private final LearnMagicGame game;
     private final LaunchOptions options;
@@ -52,6 +57,7 @@ public final class ShopScreen extends ScreenAdapter {
     private final GlyphLayout layout = new GlyphLayout();
     private final Color tmp = new Color();
     private final Color tmp2 = new Color();
+    private final ArrayList<String> wrapTmp = new ArrayList<>();
     private final java.util.Random rng = new java.util.Random(0x5A0B);
 
     private float viewWidth = VIEW_W;
@@ -60,31 +66,19 @@ public final class ShopScreen extends ScreenAdapter {
     private float forcedMouseX = Float.NaN, forcedMouseY = Float.NaN;
     private boolean prevLmb;
     private boolean hoverBack;
-    private int hoverRow = -1;
+    private int hoverTab = -1;
+    private int hoverCard = -1;
     private boolean hoverButton;
+    private int shopTab;
     private String statusText;
     private float statusTimer;
     private boolean statusGood;
     private float emberTimer = 0.2f;
     private boolean shopDemoDone;
     private int devClickIdx;
-
-    /** Dev harness: fires the scripted clicks (--clicks) that are due, moving the forced cursor there. */
-    private boolean devClick(float time) {
-        if (options.devClickTimes == null) return false;
-        boolean fired = false;
-        while (devClickIdx < options.devClickTimes.length && time >= options.devClickTimes[devClickIdx]) {
-            forcedMouseX = options.devClickX[devClickIdx];
-            forcedMouseY = options.devClickY[devClickIdx];
-            devClickIdx++;
-            fired = true;
-        }
-        if (fired) updateMouse();
-        return fired;
-    }
-
     private boolean shotTaken;
     private boolean cursorHidden;
+    private boolean left;
     private int windowedWidth = 1280, windowedHeight = 720;
 
     public ShopScreen(LearnMagicGame game, LaunchOptions options, boolean fromInterior, float returnX, float returnY) {
@@ -96,6 +90,7 @@ public final class ShopScreen extends ScreenAdapter {
         this.viewport = new PixelViewport(VIEW_H, cam);
         this.batch = new SpriteBatch();
         this.fx = new Fx(game.art, game.fonts);
+        prevLmb = Gdx.input.isButtonPressed(Input.Buttons.LEFT);
         if (options.uiMouse != null) {
             String[] xy = options.uiMouse.split(",");
             if (xy.length == 2) {
@@ -108,7 +103,6 @@ public final class ShopScreen extends ScreenAdapter {
         }
         windowedWidth = options.windowWidth;
         windowedHeight = options.windowHeight;
-        ensureCleanWindowedSize();
     }
 
     @Override
@@ -134,6 +128,31 @@ public final class ShopScreen extends ScreenAdapter {
         return Math.round(cx() - contentW() * 0.5f);
     }
 
+    private float colW() {
+        return (contentW() - COL_GAP) * 0.5f;
+    }
+
+    private ArrayList<Items.Def> currentList() {
+        return shopTab == 0 ? ShopItems.goods() : ShopItems.gear();
+    }
+
+    /** Card rect {x, y, w, h} of entry i (two columns). */
+    private float[] cardRect(int i) {
+        float w = colW();
+        int col = i % 2, row = i / 2;
+        float top = GRID_TOP - row * CARD_STEP;
+        return new float[]{contentX() + col * (w + COL_GAP), top - CARD_H, w, CARD_H};
+    }
+
+    private float[] buttonRect(int i) {
+        float[] r = cardRect(i);
+        return new float[]{r[0] + r[2] - 58f, r[1] + 8f, 52f, 22f};
+    }
+
+    private static boolean inRect(float mx, float my, float x, float y, float w, float h) {
+        return mx >= x && mx <= x + w && my >= y && my <= y + h;
+    }
+
     private void updateMouse() {
         if (!Float.isNaN(forcedMouseX)) {
             mouseX = forcedMouseX;
@@ -146,32 +165,35 @@ public final class ShopScreen extends ScreenAdapter {
         mouseY = VIEW_H * (1f - Gdx.input.getY() / gh);
     }
 
-    private float buttonX(int row) {
-        return contentX() + contentW() - 92f;
-    }
-
-    private float buttonY(int row) {
-        float top = ROW_Y0 - row * ROW_H;
-        return top - 47f;
-    }
-
-    private float buttonW(int row) {
-        return 80f;
+    /** Dev harness: fires the scripted clicks (--clicks) that are due, moving the forced cursor there. */
+    private boolean devClick(float time) {
+        if (options.devClickTimes == null) return false;
+        boolean fired = false;
+        while (devClickIdx < options.devClickTimes.length && time >= options.devClickTimes[devClickIdx]) {
+            forcedMouseX = options.devClickX[devClickIdx];
+            forcedMouseY = options.devClickY[devClickIdx];
+            devClickIdx++;
+            fired = true;
+        }
+        if (fired) updateMouse();
+        return fired;
     }
 
     private void updateHover() {
-        hoverBack = mouseX >= BACK_X && mouseX <= BACK_X + BACK_W && mouseY >= BACK_Y && mouseY <= BACK_Y + BACK_H;
-        hoverRow = -1;
+        hoverBack = inRect(mouseX, mouseY, BACK_X, BACK_Y, BACK_W, BACK_H);
+        hoverTab = -1;
+        for (int t = 0; t < 2; t++) {
+            if (inRect(mouseX, mouseY, TAB_X + t * (TAB_W + TAB_GAP), TAB_Y, TAB_W, TAB_H)) hoverTab = t;
+        }
+        hoverCard = -1;
         hoverButton = false;
-        float x0 = contentX();
-        float cw = contentW();
-        int rows = ShopItems.all().length;
-        for (int i = 0; i < rows; i++) {
-            float top = ROW_Y0 - i * ROW_H;
-            if (mouseX >= x0 && mouseX <= x0 + cw && mouseY <= top && mouseY >= top - ROW_BOX) {
-                hoverRow = i;
-                float bx = buttonX(i), by = buttonY(i), bw = buttonW(i);
-                hoverButton = mouseX >= bx && mouseX <= bx + bw && mouseY >= by && mouseY <= by + 26f;
+        ArrayList<Items.Def> list = currentList();
+        for (int i = 0; i < list.size(); i++) {
+            float[] r = cardRect(i);
+            if (inRect(mouseX, mouseY, r[0], r[1], r[2], r[3])) {
+                hoverCard = i;
+                float[] b = buttonRect(i);
+                hoverButton = inRect(mouseX, mouseY, b[0], b[1], b[2], b[3]);
             }
         }
     }
@@ -212,14 +234,25 @@ public final class ShopScreen extends ScreenAdapter {
                 leave();
                 return;
             }
-            if (hoverButton && hoverRow >= 0 && hoverRow < ShopItems.all().length) {
-                buyItem(ShopItems.all()[hoverRow]);
+            if (hoverTab >= 0) {
+                if (hoverTab != shopTab) {
+                    shopTab = hoverTab;
+                    game.audio.play("ui_switch", 0.4f, 1.08f);
+                    updateHover();
+                }
+                return;
+            }
+            if (hoverCard >= 0 && hoverButton) {
+                ArrayList<Items.Def> list = currentList();
+                if (hoverCard < list.size()) buyItem(list.get(hoverCard));
+                return;
             }
         }
         if (options.shopDemo && !shopDemoDone && wallTime > 0.7f) {
             shopDemoDone = true;
-            buyItem(ShopItems.all()[0]);
-            if (ShopItems.all().length > 1) buyItem(ShopItems.all()[1]);
+            // buys one apple and one loaf of bread (the first two goods) to show the bag filling up
+            ArrayList<Items.Def> goods = ShopItems.goods();
+            for (int i = 0; i < Math.min(2, goods.size()); i++) buyItem(goods.get(i));
         }
         if (options.autoBackAt > 0f && wallTime >= options.autoBackAt) {
             leave();
@@ -241,15 +274,19 @@ public final class ShopScreen extends ScreenAdapter {
         handleScreenshot();
     }
 
-    private void buyItem(ShopItems.Item it) {
-        int res = ShopItems.buy(game.run, it);
+    private void buyItem(Items.Def d) {
+        RunState run = game.run;
+        int res = ShopItems.buy(run, d);
         if (res == ShopItems.RESULT_OK) {
-            game.run.save();
+            run.save();
             game.audio.play("orb_pickup", 0.55f, 1.05f);
-            setStatus(game.loc.t(it.boughtKey), true);
+            setStatus(game.loc.f("shop.bought", game.loc.t(d.nameKey)), true);
         } else if (res == ShopItems.RESULT_LIMIT) {
             game.audio.play("ui_switch", 0.35f, 0.6f);
             setStatus(game.loc.t("shop.limit"), false);
+        } else if (res == ShopItems.RESULT_FULL) {
+            game.audio.play("ui_switch", 0.35f, 0.6f);
+            setStatus(game.loc.t("shop.full"), false);
         } else {
             game.audio.play("ui_switch", 0.35f, 0.55f);
             setStatus(game.loc.t("shop.noOrbs"), false);
@@ -263,6 +300,8 @@ public final class ShopScreen extends ScreenAdapter {
     }
 
     private void leave() {
+        if (left) return;
+        left = true;
         game.run.save();
         if (fromInterior) game.switchScreen(new InteriorScreen(game, options, "shop", returnX, returnY));
         else game.switchScreen(new TownScreen(game, options, returnX, returnY));
@@ -278,8 +317,8 @@ public final class ShopScreen extends ScreenAdapter {
 
     private void renderFrame() {
         float cx = cx();
-        float cw = contentW();
         float x0 = contentX();
+        float cw = contentW();
         ScreenUtils.clear(0.034f, 0.028f, 0.045f, 1f);
         cam.position.set(viewWidth * 0.5f, VIEW_H * 0.5f, 0f);
         cam.update();
@@ -299,30 +338,30 @@ public final class ShopScreen extends ScreenAdapter {
         batch.setColor(Color.WHITE);
 
         // header
-        ctext(batch, game.fonts.title, game.loc.t("shop.title"), cx, 334f, tmp.set(1f, 0.86f, 0.56f, 1f), true);
-        // orb summary row under the title
-        drawOrbSummary(batch, cx, 310f);
-        drawButton(batch, BACK_X, BACK_Y, BACK_W, BACK_H, "< " + game.loc.t("forge.back"), hoverBack, false, true, 1f);
+        ctext(batch, game.fonts.title, game.loc.t("shop.title"), cx, 346f, tmp.set(1f, 0.86f, 0.56f, 1f), true);
+        drawBack();
+        drawTabs();
+        drawOrbSummary(batch, cx, 298f);
 
-        // rows panel
-        int rows = ShopItems.all().length;
-        Draw.rect(batch, game.art.white, x0 - 8f, ROW_Y0 - rows * ROW_H + 4f, cw + 16f, rows * ROW_H + 8f,
-                tmp.set(0.055f, 0.046f, 0.072f, 0.82f));
-        Draw.frame(batch, game.art.white, x0 - 8f, ROW_Y0 - rows * ROW_H + 4f, cw + 16f, rows * ROW_H + 8f, 1f,
-                tmp.set(0.62f, 0.52f, 0.42f, 0.35f));
+        // grid panel behind the cards
+        int rows = (currentList().size() + 1) / 2;
+        float panelTop = GRID_TOP + 6f, panelBottom = GRID_TOP - rows * CARD_STEP + 2f;
+        Draw.rect(batch, game.art.white, x0 - 8f, panelBottom, cw + 16f, panelTop - panelBottom, tmp.set(0.055f, 0.046f, 0.072f, 0.82f));
+        Draw.frame(batch, game.art.white, x0 - 8f, panelBottom, cw + 16f, panelTop - panelBottom, 1f, tmp.set(0.62f, 0.52f, 0.42f, 0.35f));
 
-        for (int i = 0; i < ShopItems.all().length; i++) drawItemRow(batch, i, ShopItems.all()[i], x0, cw);
+        ArrayList<Items.Def> list = currentList();
+        for (int i = 0; i < list.size(); i++) drawCard(i, list.get(i));
 
-        // status / hint line right under the goods (and a quiet reminder where orbs are fused)
-        float lineY = ROW_Y0 - rows * ROW_H - 12f;
+        // status / hint line under the grid
+        float lineY = 29f;
         if (statusTimer > 0f && statusText != null) {
             float a = Math.min(1f, statusTimer / 0.4f);
             ctext(batch, game.fonts.small, statusText, cx, lineY,
                     statusGood ? tmp.set(0.8f, 0.93f, 0.62f, a) : tmp.set(0.96f, 0.56f, 0.46f, a), true);
         } else {
-            ctext(batch, game.fonts.small, game.loc.t("shop.hint"), cx, lineY, tmp.set(0.74f, 0.7f, 0.74f, 0.85f), true);
+            ctext(batch, game.fonts.small, game.loc.t("shop.hint"), cx, lineY, tmp.set(0.78f, 0.74f, 0.76f, 0.9f), true);
         }
-        ctext(batch, game.fonts.tiny, game.loc.t("shop.hint.orbs"), cx, lineY - 24f, tmp.set(0.62f, 0.58f, 0.64f, 0.88f), false);
+        ctext(batch, game.fonts.tiny, game.loc.t("shop.hint.orbs"), cx, 13f, tmp.set(0.62f, 0.58f, 0.64f, 0.9f), true);
 
         // particles (embers)
         batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE);
@@ -333,143 +372,182 @@ public final class ShopScreen extends ScreenAdapter {
         batch.end();
     }
 
+    private void drawBack() {
+        Draw.rect(batch, game.art.white, BACK_X, BACK_Y, BACK_W, BACK_H, tmp.set(0.09f, 0.075f, 0.115f, hoverBack ? 0.98f : 0.88f));
+        Draw.frame(batch, game.art.white, BACK_X, BACK_Y, BACK_W, BACK_H, 1f,
+                hoverBack ? tmp.set(1f, 0.84f, 0.5f, 0.85f) : tmp.set(0.8f, 0.72f, 0.62f, 0.45f));
+        ctext(batch, game.fonts.small, "< " + game.loc.t("forge.back"), BACK_X + BACK_W * 0.5f, BACK_Y + BACK_H - 7f,
+                tmp.set(1f, 0.93f, 0.78f, 1f), false);
+    }
+
+    private void drawTabs() {
+        String[] keys = {"shop.tab.goods", "shop.tab.gear"};
+        for (int t = 0; t < 2; t++) {
+            float x = TAB_X + t * (TAB_W + TAB_GAP);
+            boolean active = t == shopTab;
+            boolean hov = hoverTab == t;
+            Draw.rect(batch, game.art.white, x, TAB_Y, TAB_W, TAB_H, active ? tmp.set(0.17f, 0.125f, 0.14f, 0.96f)
+                    : tmp.set(0.075f, 0.062f, 0.09f, hov ? 0.95f : 0.82f));
+            Draw.frame(batch, game.art.white, x, TAB_Y, TAB_W, TAB_H, 1f, active ? tmp.set(1f, 0.82f, 0.46f, 0.9f)
+                    : (hov ? tmp.set(0.82f, 0.74f, 0.6f, 0.6f) : tmp.set(0.5f, 0.44f, 0.42f, 0.3f)));
+            Color tc = active ? tmp.set(1f, 0.94f, 0.78f, 1f) : (hov ? tmp.set(0.86f, 0.8f, 0.72f, 0.95f) : tmp.set(0.62f, 0.58f, 0.62f, 0.9f));
+            ctext(batch, game.fonts.small, game.loc.t(keys[t]), x + TAB_W * 0.5f, TAB_Y + TAB_H - 6f, tc, false);
+        }
+    }
+
+    /** Orb wallet row: in-game orb sprites with element names and counts (the hero's own element is highlighted). */
     private void drawOrbSummary(SpriteBatch batch, float cx, float y) {
         RunState run = game.run;
         int n = 5 + (run.darkOrbs > 0 ? 1 : 0);
         String[] parts = new String[n];
-        Color[] cols = new Color[n];
+        int[] kinds = new int[n];
         for (int i = 0; i < 4; i++) {
-            String id = game.data.elements.get(i).id;
+            String id = i < game.data.elements.size() ? game.data.elements.get(i).id : "fire";
             parts[i] = game.loc.t("element." + id) + " ×" + run.elementOrbs[i];
-            cols[i] = Colors.hex(game.data.elements.get(i).color);
+            kinds[i] = i;
         }
         parts[4] = game.loc.t("orb.power") + " ×" + run.powerOrbs;
-        cols[4] = Colors.hex(com.learnmagic.gameplay.OrbCrafting.POWER_HEX);
+        kinds[4] = TreeDef.POWER_SLOT;
         if (n > 5) {
             parts[5] = game.loc.t("orb.dark") + " ×" + run.darkOrbs;
-            cols[5] = Colors.hex(com.learnmagic.gameplay.OrbCrafting.DARK_HEX);
+            kinds[5] = 5;
         }
-        float gap = 16f, dot = 8f, inner = 5f;
+        float gap = 14f, dot = 11f, inner = 4f;
         float total = 0f;
         for (int i = 0; i < n; i++) {
             layout.setText(game.fonts.small, parts[i]);
             total += dot + inner + layout.width;
             if (i < n - 1) total += gap;
         }
-        float x = cx - total * 0.5f;
+        float x = Math.round(cx - total * 0.5f);
+        int frame = (int) (wallTime * 6f);
         for (int i = 0; i < n; i++) {
-            Draw.filledCircle(batch, game.art.white, x + dot * 0.5f, y - 6f, dot * 0.5f, tmp.set(0.05f, 0.04f, 0.06f, 0.95f));
-            Draw.filledCircle(batch, game.art.white, x + dot * 0.5f, y - 6f, dot * 0.5f - 1.4f,
-                    tmp.set(cols[i].r, cols[i].g, cols[i].b, 1f));
-            Draw.rect(batch, game.art.white, x + 2f, y - 6f, 1.5f, 1.5f, tmp.set(1f, 0.97f, 0.88f, 0.85f));
-            if (i == 4) {
-                Draw.rect(batch, game.art.white, x - gap * 0.5f - 4f, y - 13f, 1f, 14f, tmp.set(1f, 0.9f, 0.72f, 0.25f));
-            }
+            String sprite = kinds[i] == TreeDef.POWER_SLOT ? "power" : (kinds[i] == 5 ? "dark" : game.data.elements.get(kinds[i]).id);
+            batch.setColor(1f, 1f, 1f, kinds[i] == 5 ? 0.92f : 1f);
+            batch.draw(game.art.orbRegion(sprite, frame), x, y - 10f, dot, dot);
+            batch.setColor(Color.WHITE);
+            boolean own = kinds[i] < 4 && run.isOwnElement(game.data.elements.get(kinds[i]).id);
             text(batch, game.fonts.small, parts[i], x + dot + inner, y,
-                    i == 5 ? tmp.set(0.9f, 0.78f, 0.98f, 0.96f) : tmp.set(0.92f, 0.88f, 0.82f, 0.95f), true);
+                    own ? tmp.set(1f, 0.93f, 0.72f, 1f) : (kinds[i] == 5 ? tmp.set(0.9f, 0.8f, 0.98f, 0.96f) : tmp.set(0.92f, 0.88f, 0.82f, 0.95f)), true);
+            if (own) Draw.rect(batch, game.art.white, x + 1f, y - 13f, dot - 2f, 1f, tmp.set(1f, 0.84f, 0.5f, 0.8f));
             layout.setText(game.fonts.small, parts[i]);
             x += dot + inner + layout.width + gap;
         }
     }
 
-    private void drawItemRow(SpriteBatch batch, int index, ShopItems.Item it, float x0, float cw) {
-        float top = ROW_Y0 - index * ROW_H;
-        float ry = top - ROW_BOX, rx = x0, rw = cw, rh = ROW_BOX;
-        boolean hov = hoverRow == index;
-        RunState run = game.run;
-        int owned = ShopItems.owned(run, it);
-        boolean maxed = owned >= it.maxCount;
-        boolean afford = run.totalOrbs() >= it.price;
+    /** One short line of an item's bonuses, e.g. "Урон +6% · Каст +5%". */
+    private String statsText(Items.Def d) {
+        if (d.consumable()) return game.loc.t("item." + d.id + ".gain");
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < d.stats.length && i < d.values.length; i++) {
+            String sid = d.stats[i];
+            float v = d.values[i];
+            long n = Math.round(v);
+            String val;
+            int ci = CoreTree.statIndex(sid);
+            boolean flat = ci >= 0 && CoreTree.STAT_FLAT[ci];
+            if (CoreTree.ST_MANA.equals(sid) || WeaponTree.ST_CAST_ECO.equals(sid)) {
+                val = "-" + Math.abs(n) + "%";
+            } else if (flat || WeaponTree.ST_PIERCE.equals(sid)) {
+                val = (n >= 0 ? "+" : "-") + Math.abs(n);
+            } else {
+                val = (n >= 0 ? "+" : "-") + Math.abs(n) + "%";
+            }
+            if (sb.length() > 0) sb.append(" · ");
+            sb.append(game.loc.t("tree.short." + sid)).append(' ').append(val);
+        }
+        return sb.toString();
+    }
 
-        Draw.rect(batch, game.art.white, rx, ry, rw, rh, hov ? tmp.set(0.105f, 0.085f, 0.12f, 0.94f) : tmp.set(0.075f, 0.062f, 0.095f, 0.86f));
-        Draw.frame(batch, game.art.white, rx, ry, rw, rh, 1f,
-                hov ? tmp.set(0.95f, 0.78f, 0.5f, 0.6f) : tmp.set(0.55f, 0.47f, 0.42f, 0.26f));
+    private void drawCard(int index, Items.Def d) {
+        float[] r = cardRect(index);
+        float x = r[0], y = r[1], w = r[2], h = r[3], top = y + h;
+        RunState run = game.run;
+        boolean hov = hoverCard == index;
+        int stock = ShopItems.stock(run, d);
+        boolean soldOut = stock <= 0;
+        boolean afford = ShopItems.canAfford(run, d);
+
+        Draw.rect(batch, game.art.white, x, y, w, h, hov ? tmp.set(0.105f, 0.085f, 0.12f, 0.95f) : tmp.set(0.075f, 0.062f, 0.095f, 0.88f));
+        Draw.frame(batch, game.art.white, x, y, w, h, 1f, hov ? tmp.set(0.95f, 0.78f, 0.5f, 0.62f) : tmp.set(0.55f, 0.47f, 0.42f, 0.26f));
 
         // icon box
-        float bx = rx + 10f, by = top - 10f - 46f;
-        Draw.rect(batch, game.art.white, bx, by, 46f, 46f, tmp.set(0.04f, 0.034f, 0.055f, 0.92f));
-        Draw.frame(batch, game.art.white, bx, by, 46f, 46f, 1f, tmp.set(0.6f, 0.5f, 0.42f, 0.3f));
-        if (it.kind == ShopItems.KIND_APPLE) drawAppleIcon(batch, bx + 23f, by + 22f);
-        else drawBreadIcon(batch, bx + 23f, by + 23f);
+        float bx = x + 7f, by = y + (h - 36f) * 0.5f;
+        Draw.rect(batch, game.art.white, bx, by, 36f, 36f, tmp.set(0.04f, 0.034f, 0.055f, 0.92f));
+        Draw.frame(batch, game.art.white, bx, by, 36f, 36f, 1f, tmp.set(0.6f, 0.5f, 0.42f, 0.3f));
+        Color tint = Colors.hex(d.tintHex);
+        if (soldOut && d.consumable()) tint = tmp.set(tint.r * 0.62f, tint.g * 0.62f, tint.b * 0.62f, 0.9f);
+        TreeIcons.drawScaled(batch, game.art.white, d.icon, bx + 7f, by + 7f, 2f, tint,
+                tmp2.set(Math.min(1f, tint.r * 1.2f + 0.12f), Math.min(1f, tint.g * 1.2f + 0.12f), Math.min(1f, tint.b * 1.2f + 0.12f), 1f));
 
-        // texts
-        text(batch, game.fonts.body, game.loc.t(it.nameKey), rx + 64f, top - 15f, tmp.set(1f, 0.93f, 0.82f, 1f), true);
-        text(batch, game.fonts.small, game.loc.t(it.descKey), rx + 64f, top - 34f, tmp.set(0.82f, 0.78f, 0.74f, 0.92f), false);
-        String ownedStr = game.loc.f("shop.owned", owned, it.maxCount);
-        text(batch, game.fonts.tiny, ownedStr, rx + 64f, top - 49f,
-                maxed ? tmp.set(0.8f, 0.74f, 0.6f, 0.9f) : tmp.set(0.66f, 0.62f, 0.66f, 0.9f), false);
+        // name + bonuses (the text column stops before the price chip and the button)
+        float tx = x + 48f, tw = w - 48f - 100f;
+        text(batch, game.fonts.small, game.loc.t(d.nameKey), tx, top - 6f, tmp.set(1f, 0.93f, 0.82f, 1f), true);
+        wrapLines(game.fonts.tiny, statsText(d), tw);
+        float ly = top - 25f;
+        int lines = Math.min(2, wrapTmp.size());
+        for (int i = 0; i < lines; i++) {
+            text(batch, game.fonts.tiny, wrapTmp.get(i), tx, ly, tmp.set(0.84f, 0.8f, 0.74f, 0.94f), false);
+            ly -= 11f;
+        }
+        if (d.consumable()) {
+            String leftStr = game.loc.f("shop.left", stock);
+            text(batch, game.fonts.tiny, leftStr, tx, top - 36f, soldOut ? tmp.set(0.62f, 0.58f, 0.6f, 0.9f) : tmp.set(0.68f, 0.64f, 0.6f, 0.92f), false);
+        }
 
-        // price
-        float px = buttonX(index) - 34f;
-        Draw.filledCircle(batch, game.art.white, px, top - 34f, 6f, tmp.set(0.05f, 0.04f, 0.06f, 0.95f));
-        Draw.filledCircle(batch, game.art.white, px, top - 34f, 4.6f, tmp.set(0.36f, 0.68f, 0.82f, 1f));
-        Draw.rect(batch, game.art.white, px - 1.5f, top - 34f, 2f, 2f, tmp.set(1f, 0.97f, 0.88f, 0.85f));
-        text(batch, game.fonts.body, String.valueOf(it.price), px - 24f, top - 28f,
-                afford ? tmp.set(0.96f, 0.9f, 0.8f, 0.95f) : tmp.set(0.8f, 0.5f, 0.45f, 0.9f), true);
-
-        // buy button
-        String label = maxed ? game.loc.t("shop.max") : game.loc.t("shop.buy");
-        drawButton(batch, buttonX(index), buttonY(index), buttonW(index), 26f, label,
-                hov && hoverButton && !maxed, true, !maxed && afford, 0f);
+        // price + buy button
+        float[] br = buttonRect(index);
+        String priceStr = "×" + d.price;
+        layout.setText(game.fonts.small, priceStr);
+        float pcx = br[0] - 8f - layout.width - 14f;
+        int frame = (int) (wallTime * 6f);
+        String ownSprite = game.data.elements.get(TreeDef.ownIndex(run)).id;
+        batch.setColor(1f, 1f, 1f, afford || soldOut ? 1f : 0.7f);
+        batch.draw(game.art.orbRegion(ownSprite, frame), pcx, y + 14f, 12f, 12f);
         batch.setColor(Color.WHITE);
+        text(batch, game.fonts.small, priceStr, pcx + 14f, y + 24f,
+                soldOut ? tmp.set(0.6f, 0.57f, 0.58f, 0.9f) : (afford ? tmp.set(1f, 0.93f, 0.78f, 1f) : tmp.set(0.96f, 0.56f, 0.46f, 0.96f)), true);
+
+        boolean canClick = !soldOut;
+        boolean bHov = hov && hoverButton && canClick;
+        Draw.rect(batch, game.art.white, br[0], br[1], br[2], br[3], tmp.set(0.09f, 0.075f, 0.115f, canClick ? (bHov ? 1f : 0.92f) : 0.7f));
+        Draw.frame(batch, game.art.white, br[0], br[1], br[2], br[3], 1f,
+                !canClick ? tmp.set(0.45f, 0.42f, 0.46f, 0.38f) : (bHov ? tmp.set(1f, 0.86f, 0.52f, 0.95f) : tmp.set(1f, 0.82f, 0.46f, 0.7f)));
+        ctext(batch, game.fonts.tiny, game.loc.t(soldOut ? "shop.owned" : "shop.buy"), br[0] + br[2] * 0.5f, br[1] + br[3] - 5f,
+                canClick ? tmp.set(1f, 0.93f, 0.78f, 1f) : tmp.set(0.6f, 0.57f, 0.58f, 0.85f), bHov);
     }
 
-    private void drawAppleIcon(SpriteBatch batch, float x, float y) {
-        Draw.filledCircle(batch, game.art.white, x, y - 4f, 13f, tmp.set(0.06f, 0.045f, 0.06f, 0.95f));
-        Draw.filledCircle(batch, game.art.white, x - 4.5f, y - 4f, 8f, tmp.set(0.78f, 0.27f, 0.23f, 1f));
-        Draw.filledCircle(batch, game.art.white, x + 4.5f, y - 4f, 8f, tmp.set(0.78f, 0.27f, 0.23f, 1f));
-        Draw.filledCircle(batch, game.art.white, x, y - 7f, 8.5f, tmp.set(0.85f, 0.32f, 0.27f, 1f));
-        Draw.filledCircle(batch, game.art.white, x - 4f, y - 2f, 3.2f, tmp.set(1f, 0.68f, 0.58f, 0.9f));
-        Draw.rect(batch, game.art.white, x - 1f, y + 8f, 2f, 5f, tmp.set(0.32f, 0.2f, 0.14f, 1f));
-        Draw.rect(batch, game.art.white, x + 1f, y + 10f, 6f, 3f, tmp.set(0.37f, 0.62f, 0.38f, 1f));
-        Draw.rect(batch, game.art.white, x + 2f, y + 11f, 3f, 1f, tmp.set(0.55f, 0.8f, 0.5f, 1f));
-    }
+    // ---- text helpers ---------------------------------------------------------------------
 
-    private void drawBreadIcon(SpriteBatch batch, float x, float y) {
-        Draw.filledCircle(batch, game.art.white, x, y, 14f, tmp.set(0.06f, 0.045f, 0.06f, 0.95f));
-        Draw.filledCircle(batch, game.art.white, x - 6f, y, 9f, tmp.set(0.78f, 0.56f, 0.3f, 1f));
-        Draw.filledCircle(batch, game.art.white, x + 6f, y, 9f, tmp.set(0.78f, 0.56f, 0.3f, 1f));
-        Draw.filledCircle(batch, game.art.white, x, y, 11f, tmp.set(0.85f, 0.63f, 0.33f, 1f));
-        Draw.rect(batch, game.art.white, x - 7f, y + 3f, 3f, 5f, tmp.set(0.62f, 0.42f, 0.22f, 0.9f));
-        Draw.rect(batch, game.art.white, x - 1f, y + 4f, 3f, 6f, tmp.set(0.62f, 0.42f, 0.22f, 0.9f));
-        Draw.rect(batch, game.art.white, x + 5f, y + 3f, 3f, 5f, tmp.set(0.62f, 0.42f, 0.22f, 0.9f));
-        Draw.filledCircle(batch, game.art.white, x - 4f, y + 6f, 2.4f, tmp.set(1f, 0.86f, 0.56f, 0.85f));
-    }
-
-    private void drawButton(SpriteBatch batch, float x, float y, float w, float h, String label, boolean hover, boolean primary, boolean enabled, float alpha) {
-        if (alpha <= 0f) alpha = 1f;
-        float a = (hover ? 1f : 0.9f) * alpha;
-        Draw.rect(batch, game.art.white, x, y, w, h, tmp.set(0.09f, 0.075f, 0.115f, 0.94f * a));
-        Color border = !enabled ? tmp.set(0.45f, 0.42f, 0.46f, 0.4f)
-                : primary ? tmp.set(1f, 0.84f, 0.5f, hover ? 0.95f : 0.65f)
-                : tmp.set(0.8f, 0.72f, 0.62f, hover ? 0.8f : 0.45f);
-        Draw.frame(batch, game.art.white, x, y, w, h, 1f, border);
-        ctext(batch, (h <= 24f) ? game.fonts.small : game.fonts.small, label, x + w * 0.5f, y + h - 6f,
-                enabled ? tmp.set(1f, 0.93f, 0.78f, 1f) : tmp.set(0.6f, 0.57f, 0.58f, 0.85f), false);
+    private void wrapLines(BitmapFont font, String s, float maxW) {
+        wrapTmp.clear();
+        if (s == null || s.isEmpty()) return;
+        String[] words = s.split(" ");
+        StringBuilder cur = new StringBuilder();
+        for (String w : words) {
+            String cand = cur.length() == 0 ? w : cur + " " + w;
+            layout.setText(font, cand);
+            if (layout.width <= maxW || cur.length() == 0) {
+                cur.setLength(0);
+                cur.append(cand);
+            } else {
+                wrapTmp.add(cur.toString());
+                cur.setLength(0);
+                cur.append(w);
+            }
+        }
+        if (cur.length() > 0) wrapTmp.add(cur.toString());
     }
 
     private void text(SpriteBatch batch, BitmapFont font, String s, float x, float y, Color color, boolean shadow) {
-        if (s == null || s.isEmpty()) return;
-        float rx = Math.round(x);
-        float ry = Math.round(y);
-        if (shadow) {
-            font.setColor(0.04f, 0.03f, 0.06f, color.a * 0.9f);
-            layout.setText(font, s);
-            font.draw(batch, layout, rx + 1f, ry - 1f);
-        }
-        font.setColor(color);
-        layout.setText(font, s);
-        font.draw(batch, layout, rx, ry);
-        font.setColor(Color.WHITE);
+        PixelText.draw(batch, layout, font, s, x, y, color, shadow);
     }
 
     private void ctext(SpriteBatch batch, BitmapFont font, String s, float centerX, float y, Color color, boolean shadow) {
-        if (s == null || s.isEmpty()) return;
-        layout.setText(font, s);
-        text(batch, font, s, centerX - layout.width * 0.5f, y, color, shadow);
+        PixelText.centered(batch, layout, font, s, centerX, y, color, shadow);
     }
 
-    // ---- custom pixel cursor (same arrow as everywhere else) --------------------------
+    // ---- custom pixel cursor (the same arrow as everywhere else) --------------------------
 
     private static final String[] CURSOR_ROWS = {
             "#...........", "##..........", "#w#.........", "#wo#........", "#woo#.......", "#wooo#......",
@@ -487,9 +565,8 @@ public final class ShopScreen extends ScreenAdapter {
     private static final Color CUR_GEM_ACTIVE = Colors.hex("#fff0b8");
 
     private void drawCursor(SpriteBatch batch) {
-        int tx = Math.round(mouseX);
-        int ty = Math.round(mouseY);
-        boolean active = hoverBack || hoverButton;
+        int tx = Math.round(mouseX), ty = Math.round(mouseY);
+        boolean active = !cursorHidden && (hoverBack || hoverTab >= 0 || (hoverCard >= 0 && hoverButton && ShopItems.stock(game.run, currentList().get(hoverCard)) > 0));
         Color hi = active ? CUR_HI_ACTIVE : CUR_HI;
         Color fill = active ? CUR_FILL_ACTIVE : CUR_FILL;
         Color shade = active ? CUR_SHADE_ACTIVE : CUR_SHADE;
@@ -528,7 +605,7 @@ public final class ShopScreen extends ScreenAdapter {
         batch.setColor(Color.WHITE);
     }
 
-    // ---- window / cursor / screenshot helpers ----------------------------------------
+    // ---- window / cursor / screenshot helpers ------------------------------------------------
 
     private void toggleFullscreen() {
         Graphics g = Gdx.graphics;
@@ -545,25 +622,13 @@ public final class ShopScreen extends ScreenAdapter {
         game.rememberFullscreen(g.isFullscreen());
     }
 
-    private void ensureCleanWindowedSize() {
-        if (options.windowWidth != 1280 || options.windowHeight != 720) return;
-        Graphics.DisplayMode mode = Gdx.graphics.getDisplayMode();
-        int k = windowedWidth / VIEW_W;
-        boolean clean = k >= 1 && windowedWidth == VIEW_W * k && windowedHeight == VIEW_H * k
-                && windowedWidth <= mode.width - 28 && windowedHeight <= mode.height - 80;
-        if (clean) return;
-        int[] size = bestCleanWindowedSize(mode);
-        windowedWidth = size[0];
-        windowedHeight = size[1];
-    }
-
     private int[] bestCleanWindowedSize(Graphics.DisplayMode mode) {
+        int mw = mode.width, mh = mode.height;
         for (int k = 4; k >= 1; k--) {
-            int w = VIEW_W * k;
-            int h = VIEW_H * k;
-            if (w <= mode.width - 28 && h <= mode.height - 80) return new int[]{w, h};
+            int w = 640 * k, h = 360 * k;
+            if (w <= mw - 80 && h <= mh - 120) return new int[]{w, h};
         }
-        return new int[]{VIEW_W, VIEW_H};
+        return new int[]{1280, 720};
     }
 
     private void hideSystemCursor() {

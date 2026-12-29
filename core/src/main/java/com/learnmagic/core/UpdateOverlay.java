@@ -8,6 +8,7 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.MathUtils;
 import com.learnmagic.gfx.Colors;
+import com.learnmagic.gfx.PixelText;
 import com.learnmagic.gfx.Draw;
 
 import java.util.ArrayList;
@@ -369,7 +370,6 @@ public final class UpdateOverlay {
         else if (primary) border = tmp.set(1f, 0.84f, 0.5f, hover ? 0.95f : 0.75f);
         else border = tmp.set(0.8f, 0.72f, 0.62f, hover ? 0.85f : 0.45f);
         Draw.frame(batch, game.art.white, r[0], r[1], r[2], r[3], 1f, border);
-        if (hover) Draw.rect(batch, game.art.white, r[0] + 3f, r[1] + r[3] - 5f, r[2] - 6f, 1f, tmp.set(1f, 0.9f, 0.66f, 0.35f));
         Color tc = enabled ? tmp.set(1f, 0.93f, 0.78f, 1f) : tmp.set(0.6f, 0.57f, 0.58f, 0.85f);
         ctext(batch, game.fonts.small, label, r[0] + r[2] * 0.5f, r[1] + r[3] - 7f, tc, hover);
     }
@@ -501,23 +501,10 @@ public final class UpdateOverlay {
     }
 
     private void text(SpriteBatch batch, BitmapFont font, String s, float x, float y, Color color, boolean shadow) {
-        if (s == null || s.isEmpty()) return;
-        float rx = Math.round(x);
-        float ry = Math.round(y);
-        if (shadow) {
-            font.setColor(0.04f, 0.03f, 0.06f, color.a * 0.9f);
-            layout.setText(font, s);
-            font.draw(batch, layout, rx + 1f, ry - 1f);
-        }
-        font.setColor(color);
-        layout.setText(font, s);
-        font.draw(batch, layout, rx, ry);
-        font.setColor(Color.WHITE);
+        PixelText.draw(batch, layout, font, s, x, y, color, shadow);
     }
 
     private void ctext(SpriteBatch batch, BitmapFont font, String s, float centerX, float y, Color color, boolean shadow) {
-        if (s == null || s.isEmpty()) return;
-        layout.setText(font, s);
-        text(batch, font, s, centerX - layout.width * 0.5f, y, color, shadow);
+        PixelText.centered(batch, layout, font, s, centerX, y, color, shadow);
     }
 }

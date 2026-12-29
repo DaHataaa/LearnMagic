@@ -25,12 +25,15 @@ import com.learnmagic.core.RunState;
 import com.learnmagic.data.ElementDef;
 import com.learnmagic.data.SpellDef;
 import com.learnmagic.data.SpellStage;
+import com.learnmagic.gameplay.Items;
 import com.learnmagic.gameplay.Loadout;
 import com.learnmagic.gameplay.PlayerMods;
 import com.learnmagic.engine.Light2D;
 import com.learnmagic.engine.SceneRenderer;
 import com.learnmagic.gfx.Colors;
+import com.learnmagic.gfx.PixelText;
 import com.learnmagic.gfx.Draw;
+import com.learnmagic.gfx.HeroLook;
 import com.learnmagic.gfx.Fx;
 import com.learnmagic.gfx.PixelViewport;
 import com.learnmagic.sandbox.Hud;
@@ -110,7 +113,6 @@ public final class InteriorScreen extends ScreenAdapter {
     // --- training dummy practice (training hall only) -------------------------------------
     private static final float DUMMY_X = 204f, DUMMY_Y = 190f, DUMMY_HIT_R = 15f;
     // the school rune circle (floor decal 104x64 at 300,104): the in-world entrance to the Core Tree
-    private static final float RING_X = 352f, RING_Y = 136f;
     private PlayerMods trainMods = new PlayerMods();
     private static final class Bolt {
         float x, y, vx, vy, life, dmg, expDmg;
@@ -148,7 +150,6 @@ public final class InteriorScreen extends ScreenAdapter {
     private InteriorMap.Prop hoverProp;
     private InteriorMap.Npc hoverNpc;
     private boolean hoverExit;
-    private boolean hoverRing;
     private float mouseLogicalX;
     private float mouseLogicalY;
     private float mouseWorldX;
@@ -195,7 +196,7 @@ public final class InteriorScreen extends ScreenAdapter {
 
         player.pos.set(map.spawnX, map.spawnY);
         player.radius = 5f;
-        player.speed = 82f;
+        player.speed = 82f * PlayerMods.compute(game.run).moveSpeedMul();
         player.facingDir = 3;
         player.animDir = 3;
         player.elementId = game.run.elementId;
@@ -228,6 +229,9 @@ public final class InteriorScreen extends ScreenAdapter {
         windowedWidth = options.windowWidth;
         windowedHeight = options.windowHeight;
         ensureCleanWindowedSize();
+        // a click that opened this room (e.g. "Back" in the forge screens) is still held on the first frames:
+        // start from the real button state so the same press is never read as a new click on the HUD button
+        prevLmb = Gdx.input.isButtonPressed(Input.Buttons.LEFT);
         // the training hall is a practice room: entering it starts practice at the dummy right away
         // (Esc or "Закончить" ends practice; leaving and re-entering starts it again)
         if ("training".equals(id) && !options.devJournal && !options.openUpdates && !options.openPaused) {
@@ -286,9 +290,9 @@ public final class InteriorScreen extends ScreenAdapter {
             clicked = false;
         }
         if (!paused && !journalOpen && !book.isOpen() && !training && !dialogue.isOpen()
-                && Gdx.input.isKeyJustPressed(Input.Keys.T)) {
+                && (Gdx.input.isKeyJustPressed(Input.Keys.F) || Gdx.input.isKeyJustPressed(Input.Keys.T))) {
             prevLmb = lmb;
-            openTree();
+            openHero(TreeScreen.TAB_SUMMARY, TreeScreen.DESK_NONE);
             return;
         }
 
@@ -344,8 +348,8 @@ public final class InteriorScreen extends ScreenAdapter {
                     game.audio.play("ui_switch", 0.5f, 1.05f);
                     game.updateOverlay.open();
                 }
-                if (Gdx.input.isKeyJustPressed(Input.Keys.T)) {
-                    openTree();
+                if (Gdx.input.isKeyJustPressed(Input.Keys.F) || Gdx.input.isKeyJustPressed(Input.Keys.T)) {
+                    openHero(TreeScreen.TAB_SUMMARY, TreeScreen.DESK_NONE);
                     return;
                 }
                 if (Gdx.input.isKeyJustPressed(Input.Keys.F1)) game.toggleLanguage();
@@ -594,34 +598,35 @@ public final class InteriorScreen extends ScreenAdapter {
     private boolean hoverInRange() {
         if (hoverNpc != null) return nearNpc(hoverNpc);
         if (hoverProp != null) return nearProp(hoverProp);
-        if (hoverRing) return nearRing();
         return hoverExit && nearExit();
     }
 
-    /** The hero stands on (or right next to) the school rune circle. */
-    private boolean nearRing() {
-        return "school".equals(map.id) && Math.abs(player.pos.x - RING_X) <= 54f && Math.abs(player.pos.y - RING_Y) <= 36f;
-    }
-
-    /** Pointer over the school rune circle (ellipse matching the 104x64 floor decal). */
-    private boolean ringAt(float wx, float wy) {
-        if (!"school".equals(map.id)) return false;
-        float dx = (wx - RING_X) / 46f, dy = (wy - RING_Y) / 26f;
-        return dx * dx + dy * dy <= 1f;
-    }
-
-    /** Opens the Ritual of the Element screen (the rune circle before an element is chosen). */
+    /** Opens the Ritual of the Element screen (the Altar of the Elements before an element is chosen). */
     private void openRitual() {
         game.run.save();
         game.audio.play("ui_switch", 0.6f, 1.05f);
         game.switchScreen(new ElementRitualScreen(game, options, map.id, player.pos.x, player.pos.y));
     }
 
-    /** Opens the Core Tree screen; Back returns to the town at the spot where the hero stood. */
-    private void openTree() {
+    /** Opens the hero window (F / T / HUD button): always lands on the summary tab. */
+    private void openHero(int startTab, int deskMode) {
         game.run.save();
         game.audio.play("ui_switch", 0.6f, 1.1f);
-        game.switchScreen(new TreeScreen(game, options, map.id, player.pos.x, player.pos.y));
+        game.switchScreen(new TreeScreen(game, options, map.id, player.pos.x, player.pos.y, startTab, deskMode));
+    }
+
+    /**
+     * Sits down at a school desk: the hero window opens on the matching tab (weapon hall = spells,
+     * rune hall = runes) in cognition mode, and coming back puts the hero right at the desk.
+     */
+    private void openDesk(boolean runes, InteriorMap.Prop desk) {
+        game.run.save();
+        game.audio.play("ui_switch", 0.6f, 1.1f);
+        float atX = desk != null ? desk.x : player.pos.x;
+        float atY = desk != null ? Math.max(30f, desk.y - 15f) : player.pos.y;
+        game.switchScreen(new TreeScreen(game, options, map.id, atX, atY,
+                runes ? TreeScreen.TAB_RUNES : TreeScreen.TAB_WEAPON,
+                runes ? TreeScreen.DESK_RUNES : TreeScreen.DESK_WEAPON));
     }
 
     /** Hover detection + click interaction. Returns true when the door led back to town. */
@@ -642,17 +647,15 @@ public final class InteriorScreen extends ScreenAdapter {
             hoverProp = null;
             hoverNpc = null;
             hoverExit = false;
-            hoverRing = false;
             return false;
         }
         hoverProp = null;
         hoverNpc = null;
         hoverExit = false;
-        hoverRing = false;
         if (hud.treeButtonHover(mouseLogicalX, mouseLogicalY, viewWidth, false)) {
-            // the HUD trees button swallows the pointer: no world target / tooltip underneath it
+            // the HUD hero button swallows the pointer: no world target / tooltip underneath it
             if (clicked) {
-                openTree();
+                openHero(TreeScreen.TAB_SUMMARY, TreeScreen.DESK_NONE);
                 return true;
             }
             return false;
@@ -675,23 +678,12 @@ public final class InteriorScreen extends ScreenAdapter {
                 }
             }
         }
-        if (hoverNpc == null && hoverProp == null && ringAt(mouseWorldX, mouseWorldY)) hoverRing = true;
-        if (hoverNpc == null && hoverProp == null && !hoverRing) {
+        if (hoverNpc == null && hoverProp == null) {
             hoverExit = Math.abs(mouseWorldX - map.doorX) <= 24f && mouseWorldY <= 34f && mouseWorldY >= 0f;
         }
 
         if (!clicked) return false;
 
-        if (hoverRing) {
-            if (nearRing()) {
-                // before the ritual of the element the rune circle awakens the hero's element
-                if (!game.run.elementChosen) openRitual();
-                else openTree();
-                return true;
-            }
-            game.audio.play("ui_switch", 0.3f, 0.55f); // too far away: muted click
-            return false;
-        }
         if (hoverExit && nearExit()) {
             exitToTown();
             return true;
@@ -725,6 +717,31 @@ public final class InteriorScreen extends ScreenAdapter {
                 startTraining();
                 return false;
             }
+            if (hoverProp.name != null && hoverProp.name.startsWith("chest_")) {
+                openChest(hoverProp.name, hoverProp);
+                return false;
+            }
+            if ("desk_weapon".equals(hoverProp.name)) {
+                openDesk(false, hoverProp);
+                return true;
+            }
+            if ("desk_rune".equals(hoverProp.name)) {
+                openDesk(true, hoverProp);
+                return true;
+            }
+            if ("school_altar".equals(hoverProp.name)) {
+                if (!game.run.elementChosen) {
+                    openRitual();
+                    return true;
+                }
+                // the ritual is already done: remind the hero which element the altar answered with
+                noticeSpeakerKey = "prop.altar.name";
+                noticeTextKey = "prop.altar.notice";
+                noticeTextOverride = game.loc.f("prop.altar.chosen", game.loc.t("element." + game.run.elementId));
+                noticeTimer = 5.0f;
+                game.audio.play("ui_switch", 0.5f, 0.9f);
+                return false;
+            }
             noticeSpeakerKey = hoverProp.nameKey;
             noticeTextKey = hoverProp.noticeKey;
             noticeTextOverride = null;
@@ -739,10 +756,41 @@ public final class InteriorScreen extends ScreenAdapter {
             game.audio.play("ui_switch", 0.5f, 0.9f);
             return false;
         }
-        if (hoverNpc != null || hoverProp != null || hoverRing || hoverExit) {
+        if (hoverNpc != null || hoverProp != null || hoverExit) {
             game.audio.play("ui_switch", 0.3f, 0.55f); // too far away: muted click
         }
         return false;
+    }
+
+    /**
+     * One-time loot chests of the interiors: the find goes straight into the bag and the chest
+     * stays open. Unknown or full cases are explained in a notice.
+     */
+    private void openChest(String chestName, InteriorMap.Prop chest) {
+        String item = "chest_forge".equals(chestName) ? "crystal_focus"
+                : ("chest_training".equals(chestName) ? "warden_coat" : "rune_greaves");
+        noticeSpeakerKey = "prop.chest.name";
+        noticeTextOverride = null;
+        noticeTimer = 4.6f;
+        if (game.run.hasFlag(chestName)) {
+            noticeTextKey = "prop.chest.empty";
+            game.audio.play("ui_switch", 0.35f, 0.7f);
+            return;
+        }
+        if (!Items.add(game.run, item)) {
+            noticeTextKey = "notice.chest.full";
+            game.audio.play("ui_switch", 0.3f, 0.55f);
+            return;
+        }
+        game.run.setFlag(chestName);
+        game.run.save();
+        noticeTextKey = "notice.chest.found";
+        noticeTextOverride = game.loc.f("notice.chest.found", game.loc.t(Items.byId(item).nameKey));
+        game.audio.play("orb_power", 0.65f, 1.08f);
+        for (int i = 0; i < 18; i++) {
+            fx.ambient(chest.x + rand(-10f, 10f), chest.y + 10f + rand(-6f, 12f), rand(-26f, 26f), rand(14f, 46f),
+                    rand(0.4f, 0.8f), 2f, 1f, 0.86f, 0.5f, 0.95f, true);
+        }
     }
 
     /** Where the hero appears on the town street after leaving this interior. */
@@ -982,6 +1030,7 @@ public final class InteriorScreen extends ScreenAdapter {
                             : ((time % 3.6f) < 0.12f ? 1 : 0);
                     batch.setColor(Color.WHITE);
                     batch.draw(game.art.hero[row][col], player.pos.x - 8f, player.pos.y - 2f);
+                    HeroLook.drawArmor(batch, game.art.white, player.pos.x - 8f, player.pos.y - 2f, 1f, game.run, tmp);
                     break;
                 }
             }
@@ -1101,15 +1150,6 @@ public final class InteriorScreen extends ScreenAdapter {
             }
             drawInteractSpark(batch, p.x, Math.min(p.y + p.height + 9f, viewTop - 12f));
         }
-        if (nearRing()) {
-            // school rune circle: frame around the floor ring, bold brackets when hovered, spark on top
-            if (hoverRing) {
-                bracket(batch, 298, 103, 406, 171, tmp.set(1f, 0.84f, 0.5f, 0.72f + 0.28f * pulse));
-            } else {
-                Draw.frame(batch, game.art.white, 301f, 105f, 102f, 62f, 1f, thin);
-            }
-            drawInteractSpark(batch, RING_X, 177f);
-        }
         if (nearExit()) {
             if (hx) {
                 bracket(batch, Math.round(map.doorX) - 24, 0, Math.round(map.doorX) + 24, 32,
@@ -1220,12 +1260,8 @@ public final class InteriorScreen extends ScreenAdapter {
             inRange = nearNpc(hoverNpc);
         } else if (hoverProp != null) {
             nameKey = hoverProp.nameKey;
-            actionKey = hoverProp.actionKey;
+            actionKey = "school_altar".equals(hoverProp.name) && game.run.elementChosen ? "act.altar.chosen" : hoverProp.actionKey;
             inRange = nearProp(hoverProp);
-        } else if (hoverRing) {
-            nameKey = "prop.runering.name";
-            actionKey = game.run.elementChosen ? "act.tree" : "act.ritual";
-            inRange = nearRing();
         } else if (hoverExit) {
             nameKey = "int.exit";
             actionKey = "act.exit";
@@ -1331,24 +1367,11 @@ public final class InteriorScreen extends ScreenAdapter {
     }
 
     private void ctext(SpriteBatch batch, BitmapFont font, String s, float centerX, float y, Color color, boolean shadow) {
-        if (s == null || s.isEmpty()) return;
-        layout.setText(font, s);
-        text(batch, font, s, centerX - layout.width * 0.5f, y, color, shadow);
+        PixelText.centered(batch, layout, font, s, centerX, y, color, shadow);
     }
 
     private void text(SpriteBatch batch, BitmapFont font, String s, float x, float y, Color color, boolean shadow) {
-        if (s == null || s.isEmpty()) return;
-        float rx = Math.round(x);
-        float ry = Math.round(y);
-        if (shadow) {
-            font.setColor(0.04f, 0.03f, 0.06f, color.a * 0.9f);
-            layout.setText(font, s);
-            font.draw(batch, layout, rx + 1f, ry - 1f);
-        }
-        font.setColor(color);
-        layout.setText(font, s);
-        font.draw(batch, layout, rx, ry);
-        font.setColor(Color.WHITE);
+        PixelText.draw(batch, layout, font, s, x, y, color, shadow);
     }
 
     // =========================================================================
@@ -1375,9 +1398,9 @@ public final class InteriorScreen extends ScreenAdapter {
 
     private void startTraining() {
         if (!game.run.elementChosen) {
-            // before the ritual the hero knows no spells at all: send him to the rune circle first
+            // before the ritual the hero knows no spells at all: send him to the Altar of the Elements first
             training = false;
-            noticeSpeakerKey = "prop.runering.name";
+            noticeSpeakerKey = "prop.altar.name";
             noticeTextKey = "notice.ritual.training";
             noticeTextOverride = null;
             noticeTimer = 5.0f;
@@ -1482,7 +1505,7 @@ public final class InteriorScreen extends ScreenAdapter {
 
         if (lmbClick) {
             if (hud.treeButtonHover(mouseLogicalX, mouseLogicalY, viewWidth, false)) {
-                openTree();
+                openHero(TreeScreen.TAB_SUMMARY, TreeScreen.DESK_NONE);
                 return true;
             }
             if (inRect(mouseLogicalX, mouseLogicalY, trainEndRect())) {
