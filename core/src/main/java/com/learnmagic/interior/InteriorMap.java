@@ -55,6 +55,9 @@ public final class InteriorMap {
     public static final class WallDecor {
         public TextureRegion region;
         public float x, y;       // centre x, base y
+        public boolean clickable;
+        public float halfW, height;
+        public String nameKey, actionKey, noticeKey;
     }
 
     public static final class Decal {
@@ -155,12 +158,24 @@ public final class InteriorMap {
         decals.add(d);
     }
 
-    private void wall(String name, float cx, float baseY) {
+    private WallDecor wall(String name, float cx, float baseY) {
         WallDecor w = new WallDecor();
         w.region = art.interior(name);
         w.x = cx;
         w.y = baseY;
         wallDecor.add(w);
+        return w;
+    }
+
+    /** Wall-mounted clickable note (e.g. the school chalk board): same tooltip / notice language as props. */
+    private WallDecor wallClickable(WallDecor w, float halfW, float height, String nameKey, String actionKey, String noticeKey) {
+        w.clickable = true;
+        w.halfW = halfW;
+        w.height = height;
+        w.nameKey = nameKey;
+        w.actionKey = actionKey;
+        w.noticeKey = noticeKey;
+        return w;
     }
 
     private Prop prop(String name, float x, float y) {
@@ -257,21 +272,29 @@ public final class InteriorMap {
         solid(prop("shop_hearth", 176f, 306f), 48f, 14f, -2f, false);
         wall("shop_shelves", 300f, 306f);
         wall("shop_cloth", 396f, 306f);
+        wall("shop_sign", 462f, 322f);
+        wall("painting_b", 512f, 324f);
+        wall("clock", 552f, 324f);
 
         // counter with goods + Marta behind it
         Prop counter = prop("shop_counter", 400f, 150f);
         solid(counter, 98f, 16f, -2f, true);
         addNpcRegion(art.npcMerchant, 412f, 198f, "merchant", "npc.merchant.name");
 
-        // hanging lamp over the counter
+        // hanging lamp over the counter + bundles of herbs drying from the ceiling
         prop("hanging_lamp", 400f, 270f);
-        // barrel of apples, crates, baskets, cat on the rug
-        solidCircle(prop("shop_barrel", 610f, 292f), 6f, 0f, true);
+        prop("shop_herbs", 252f, 268f);
+        // barrel of apples (Marta lets you take one), crates, baskets, the cat on the rug (purr it)
+        Prop apples = solidCircle(prop("shop_barrel", 610f, 292f), 6f, 0f, true);
+        clickable(apples, 12f, 26f, "prop.barrel.name", "prop.barrel.notice");
+        apples.actionKey = "act.take";
         solid(prop("shop_crates", 168f, 40f), 40f, 12f, -2f, false);
         solid(prop("shop_crates", 566f, 40f), 40f, 12f, -2f, false);
         prop("shop_basket", 40f, 200f);
         prop("shop_basket", 470f, 64f);
-        prop("shop_cat", 192f, 66f);
+        Prop cat = prop("shop_cat", 192f, 66f);
+        clickable(cat, 14f, 16f, "prop.cat.name", "prop.cat.notice");
+        cat.actionKey = "act.pet";
         // more life: plant by the window, stool beside the counter, chest and sack by the wall
         solidCircle(prop("plant", 44f, 278f), 4f, 0f, false);
         solidCircle(prop("stool", 330f, 176f), 4f, 0f, false);
@@ -300,6 +323,8 @@ public final class InteriorMap {
         wall("window_small", 86f, 316f);
         wall("forge_tools", 246f, 320f);
         wall("painting_c", 191f, 324f);
+        wall("painting_a", 476f, 324f);
+        wall("sconce", 522f, 306f);
 
         // big hearth + bellows at the back, rack by the left wall
         solid(prop("forge_hearth", 380f, 302f), 86f, 14f, -2f, false);
@@ -322,9 +347,18 @@ public final class InteriorMap {
         clickable(crucible, 20f, 30f, "prop.crucible.name", "prop.crucible.notice");
         crucible.actionKey = "act.melt";
 
-        // quench barrel + coal piles + hanging lamp on the left
-        solidCircle(prop("forge_quench", 566f, 118f), 7f, 0f, true);
-        prop("forge_coal", 566f, 236f);
+        // quench barrel (hisses with steam), coal pit (stoke it), grindstone (throw sparks), ingots
+        Prop quench = solidCircle(prop("forge_quench", 566f, 118f), 7f, 0f, true);
+        clickable(quench, 12f, 28f, "prop.quench.name", "prop.quench.notice");
+        quench.actionKey = "act.inspect";
+        Prop coalpit = prop("forge_coal", 566f, 236f);
+        coalpit.name = "forge_coalpit";
+        clickable(coalpit, 18f, 16f, "prop.coalpit.name", "prop.coalpit.notice");
+        coalpit.actionKey = "act.stoke";
+        Prop grind = solid(prop("forge_grindstone", 494f, 244f), 24f, 10f, -2f, true);
+        clickable(grind, 15f, 24f, "prop.grindstone.name", "prop.grindstone.notice");
+        grind.actionKey = "act.inspect";
+        prop("forge_ingots", 432f, 212f);
         prop("forge_coal", 52f, 138f);
         prop("hanging_lamp", 186f, 262f);
         // more life: Bran's cloak on a rack, tool chest, crate, spare barrel, coal sack, broom, stool
@@ -348,6 +382,7 @@ public final class InteriorMap {
         glow(380f, 290f, 96f, 1.0f, 0.74f, 0.38f, 0.62f, 2.0f);
         glow(288f, 170f, 78f, 1.0f, 0.72f, 0.42f, 0.62f, 0.5f);
         lamp(186f, 276f, 96f, 0.8f, 1.1f);
+        glow(522f, 326f, 54f, 1.0f, 0.72f, 0.42f, 0.5f, 1.2f);            // wall sconce by the ingots
         windowLight(90f, 238f, 70f, 0.42f);
     }
 
@@ -370,7 +405,8 @@ public final class InteriorMap {
         }
         wall("window_arch", 212f, 312f);
         wall("window_arch", 366f, 312f);
-        wall("painting_b", 402f, 326f);
+        wall("lib_map", 404f, 324f);
+        wall("painting_b", 438f, 324f);
 
         // freestanding shelves forming aisles on the left + ladder
         solid(prop("lib_shelf_b", 122f, 226f), 38f, 12f, -2f, true);
@@ -381,8 +417,12 @@ public final class InteriorMap {
         // right side: reading corner with shelves, scroll cabinet, globe
         solid(prop("lib_shelf_a", 596f, 226f), 38f, 12f, -2f, true);
         solid(prop("lib_shelf_b", 648f, 164f), 38f, 12f, -2f, true);
-        solid(prop("lib_scrollrack", 654f, 256f), 26f, 10f, -2f, false);
-        solidCircle(prop("lib_globe", 548f, 268f), 6f, 0f, true);
+        Prop scrolls = solid(prop("lib_scrollrack", 654f, 256f), 26f, 10f, -2f, false);
+        clickable(scrolls, 16f, 26f, "prop.scrollrack.name", "prop.scrollrack.notice");
+        scrolls.actionKey = "act.inspect";
+        Prop globe = solidCircle(prop("lib_globe", 548f, 268f), 6f, 0f, true);
+        clickable(globe, 11f, 26f, "prop.globe.name", "prop.globe.notice");
+        globe.actionKey = "act.spin";
 
         // reading table with two candles
         Prop table = prop("lib_table", 424f, 150f);
@@ -414,8 +454,10 @@ public final class InteriorMap {
         // lights: two warm hanging lamps (shadow-casting), pedestal violet, two cool windows
         prop("hanging_lamp", 250f, 262f);
         prop("hanging_lamp", 500f, 258f);
+        prop("lib_chandelier", 378f, 286f);
         lamp(250f, 276f, 104f, 1.0f, 1.1f);
         lamp(500f, 272f, 104f, 0.96f, 1.2f);
+        glow(378f, 270f, 92f, 1.0f, 0.82f, 0.56f, 0.4f, 1.3f);            // candle chandelier fill
         glow(352f, 150f, 66f, 0.62f, 0.54f, 1.0f, 0.62f, 0.5f);
         windowLight(204f, 228f, 76f, 0.48f);
         windowLight(360f, 228f, 76f, 0.48f);
@@ -438,11 +480,14 @@ public final class InteriorMap {
         glazedHearth(56f);
         wall("window_arch", 122f, 312f);
         wall("hall_banner_weapon", 182f, 312f);
-        wall("school_board", 250f, 318f);
+        WallDecor board = wall("school_board", 250f, 318f);
+        wallClickable(board, 36f, 38f, "prop.board.name", "act.read", "prop.board.notice");
         // ---- back wall: headmaster's apse (centre) ----
         wall("school_banner", 352f, 312f);
+        wall("clock", 322f, 324f);
         // ---- back wall: rune hall (right) ----
         wall("window_arch", 452f, 312f);
+        wall("school_arms", 482f, 318f);
         wall("hall_banner_rune", 508f, 312f);
         Prop cabinet = prop("school_cabinet", 566f, 302f);
         solid(cabinet, 40f, 12f, -2f, true);
@@ -518,7 +563,9 @@ public final class InteriorMap {
     }
 
     private void glazedHearth(float x) {
-        solid(prop("school_hearth", x, 304f), 50f, 14f, -2f, false);
+        Prop hearth = solid(prop("school_hearth", x, 304f), 50f, 14f, -2f, false);
+        clickable(hearth, 22f, 30f, "prop.hearth.name", "prop.hearth.notice");
+        hearth.actionKey = "act.inspect";
     }
 
     // =========================================================================
@@ -535,20 +582,28 @@ public final class InteriorMap {
         wall("window_wide", 128f, 310f);
         wall("window_wide", 398f, 310f);
         wall("train_banner", 190f, 308f);
+        wall("train_trophies", 236f, 310f);
         wall("train_banner", 282f, 308f);
         wall("train_emblem", 336f, 318f);
+        wall("clock", 92f, 318f);
+        wall("sconce", 566f, 306f);
 
-        // weapon rack by the wall, target at the right edge
-        solid(prop("train_rack", 64f, 302f), 40f, 12f, -2f, true);
-        solidCircle(prop("train_target", 606f, 286f), 6f, 1f, true);
+        // weapon rack by the wall, target at the right edge — both can be inspected up close
+        Prop rack = solid(prop("train_rack", 64f, 302f), 40f, 12f, -2f, true);
+        clickable(rack, 26f, 52f, "prop.rack.name", "prop.rack.notice");
+        rack.actionKey = "act.inspect";
+        Prop target = solidCircle(prop("train_target", 606f, 286f), 6f, 1f, true);
+        clickable(target, 15f, 30f, "prop.target.name", "prop.target.notice");
+        target.actionKey = "act.inspect";
 
-        // sand arena: two dummies (left one interactive)
+        // sand arena: two straw dummies, both can be hit; a hanging sandbag beside them
         Prop dummy = prop("train_dummy", 204f, 172f);
         solidCircle(dummy, 5f, 0f, true);
-        clickable(dummy, 14f, 36f, "prop.dummy.name", "prop.dummy.notice");
-        dummy.actionKey = "act.train";
         Prop dummy2 = prop("train_dummy", 468f, 172f);
         solidCircle(dummy2, 5f, 0f, true);
+        Prop sandbag = prop("train_sandbag", 556f, 244f);
+        clickable(sandbag, 10f, 32f, "prop.sandbag.name", "prop.sandbag.notice");
+        sandbag.actionKey = "act.hit";
 
         // bench with towel & bucket
         solid(prop("train_bench", 86f, 108f), 34f, 10f, -2f, true);
@@ -574,6 +629,7 @@ public final class InteriorMap {
         prop("hanging_lamp", 410f, 246f);
         lamp(250f, 260f, 108f, 1.0f, 1.0f);
         lamp(410f, 260f, 108f, 0.98f, 1.1f);
+        glow(566f, 326f, 54f, 1.0f, 0.72f, 0.42f, 0.5f, 1.2f);            // wall sconce by the target
         windowLight(132f, 216f, 74f, 0.46f);
         windowLight(394f, 216f, 74f, 0.46f);
     }

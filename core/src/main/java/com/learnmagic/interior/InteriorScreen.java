@@ -23,11 +23,14 @@ import com.learnmagic.core.LearnMagicGame;
 import com.learnmagic.core.MainMenuScreen;
 import com.learnmagic.core.RunState;
 import com.learnmagic.data.ElementDef;
+import com.learnmagic.data.RuneDef;
 import com.learnmagic.data.SpellDef;
 import com.learnmagic.data.SpellStage;
 import com.learnmagic.gameplay.Items;
 import com.learnmagic.gameplay.Loadout;
 import com.learnmagic.gameplay.PlayerMods;
+import com.learnmagic.gameplay.RuneMatcher;
+import com.learnmagic.gameplay.RuneMods;
 import com.learnmagic.engine.Light2D;
 import com.learnmagic.engine.SceneRenderer;
 import com.learnmagic.gfx.Colors;
@@ -38,7 +41,10 @@ import com.learnmagic.gfx.Fx;
 import com.learnmagic.gfx.PixelViewport;
 import com.learnmagic.sandbox.Hud;
 import com.learnmagic.sandbox.Player;
+import com.learnmagic.sandbox.RuneDrawing;
 import com.learnmagic.sandbox.SandboxScreen;
+import com.learnmagic.sandbox.SandboxWorld;
+import com.learnmagic.sandbox.WorldRenderer;
 import com.learnmagic.town.BookOverlay;
 import com.learnmagic.town.DialogueBox;
 import com.learnmagic.town.JournalOverlay;
@@ -110,35 +116,65 @@ public final class InteriorScreen extends ScreenAdapter {
     private String noticeTextOverride;
     private final ArrayList<String> noticeLines = new ArrayList<>();
 
-    // --- training dummy practice (training hall only) -------------------------------------
-    private static final float DUMMY_X = 204f, DUMMY_Y = 190f, DUMMY_HIT_R = 15f;
-    // the school rune circle (floor decal 104x64 at 300,104): the in-world entrance to the Core Tree
+    // --- training hall: live practice with the same combat rules and HUD as the clearing ---
+    // Both straw dummies can be hit. There is no start / finish: while the hero is in the hall he
+    // fights with his real slots, spells, runes, dash and mana rules; stepping out ends it.
+    private static final float[][] DUMMIES = {{204f, 190f}, {468f, 190f}};
+    private static final float DUMMY_HIT_R = 15f;
+    private final boolean trainingHall;
+    private final WorldRenderer combatRenderer;
+    private final Hud.CombatHud combatHud = new Hud.CombatHud();
     private PlayerMods trainMods = new PlayerMods();
+    private float trainMana = 100f, trainMaxMana = 100f, manaDeniedFlash;
+    private int activeSpell;
+    private boolean trainCharging;
+    private float trainCharge, trainChargeFull = 0.7f, trainChargeFx;
+    private int trainChargeSpell;
+    private final float[] dummyFlash = new float[2];
+    private final ArrayList<Bolt> bolts = new ArrayList<>();
+    private boolean prevRmb, prevSpace;
+    private float dashCooldown, dashTimer, dashDirX, dashDirY, dashFxAccum;
+    private float trainDemoQuick = 0.45f, trainDemoCharge = 1.3f, trainDemoRune = 3.0f;
+    private int trainVolleySide = 1;
+    private int demoTarget;
+    private String trainToast;
+    private float trainToastTimer;
+    private final Color trainToastColor = new Color();
+
     private static final class Bolt {
-        float x, y, vx, vy, life, dmg, expDmg;
+        float x, y, vx, vy, life, dmg, expDmg, expRadius;
         boolean charged;
         TextureRegion region;
         float scale;
         /** Element colour of the spell that fired the bolt (trail, impact, blast). */
         float r = 1f, g = 0.62f, b = 0.24f;
+        /** Dummies already hit (one bit per dummy) and how many more targets a rune lance passes through. */
+        int hitMask, pierceLeft;
     }
-    private boolean training;
-    private int trainSpell;
-    private float trainMana = 100f, trainMaxMana = 100f;
-    private float trainCooldown;
-    private boolean trainCharging;
-    private float trainCharge;
-    private int trainChargeSpell;
-    private float trainStart, trainTotal, trainLast, trainFlash;
-    private final ArrayList<float[]> trainHits = new ArrayList<>();
-    private final ArrayList<Bolt> bolts = new ArrayList<>();
-    private boolean prevRmb;
-    private float trainDemoQuick = 0.45f, trainDemoCharge = 1.3f;
-    // Weapon Tree "Сдвоенный взрыв": a delayed second blast on the dummy
-    private boolean trainSecond;
-    private float trainSecondTimer, trainSecondX, trainSecondY, trainSecondHit, trainSecondRadius;
-    private float trainSecondR = 1f, trainSecondG = 0.62f, trainSecondB = 0.24f;
-    private int trainVolleySide = 1;
+
+    /** Weapon Tree "Сдвоенный взрыв" / Rune Tree "Второе кольцо": a delayed second detonation at the same spot. */
+    private static final class DelayedBlast {
+        float timer, x, y, radius, dmg, r, g, b;
+    }
+    private final ArrayList<DelayedBlast> delayedBlasts = new ArrayList<>();
+
+    /** Ultimate wave rune rolling through the hall: the ring hits every dummy it reaches, once. */
+    private static final class TrainWave {
+        float x, y, maxRadius, speed, age, delay, damage, cr, cg, cb;
+        int hitMask;
+    }
+    private final ArrayList<TrainWave> waves = new ArrayList<>();
+
+    // combat rune tracing (keys 3/4 held), identical to the clearing
+    private RuneDrawing runeDrawing;
+    private int prevRuneHeld = -1;
+    private float runeSparkAccum, waveSparkAccum;
+    private RuneMatcher.Result lastRune;
+    private String lastRuneId;
+    private float lastRuneTimer;
+    // --trainDemo autopilot: follows the active rune contour like the clearing demo pilot
+    private int demoRuneSlot = -1;
+    private float demoRuneDuration = 1.3f, demoJitter;
 
     private boolean devDialogOpened;
     private boolean devDialogChosen;
@@ -149,6 +185,7 @@ public final class InteriorScreen extends ScreenAdapter {
 
     private InteriorMap.Prop hoverProp;
     private InteriorMap.Npc hoverNpc;
+    private InteriorMap.WallDecor hoverWall;
     private boolean hoverExit;
     private float mouseLogicalX;
     private float mouseLogicalY;
@@ -190,6 +227,8 @@ public final class InteriorScreen extends ScreenAdapter {
         if (options.devBook && "library".equals(id)) book.openBook(game);
         this.fx = new Fx(game.art, game.fonts);
         this.hud = new Hud(game.art, game.fonts, game.data);
+        this.trainingHall = "training".equals(id);
+        this.combatRenderer = trainingHall ? new WorldRenderer(game.art, fx) : null;
         this.viewport = new PixelViewport(VIEW_H, worldCam);
         this.batch = new SpriteBatch();
         this.sceneRenderer = new SceneRenderer(game.art);
@@ -232,10 +271,11 @@ public final class InteriorScreen extends ScreenAdapter {
         // a click that opened this room (e.g. "Back" in the forge screens) is still held on the first frames:
         // start from the real button state so the same press is never read as a new click on the HUD button
         prevLmb = Gdx.input.isButtonPressed(Input.Buttons.LEFT);
-        // the training hall is a practice room: entering it starts practice at the dummy right away
-        // (Esc or "Закончить" ends practice; leaving and re-entering starts it again)
-        if ("training".equals(id) && !options.devJournal && !options.openUpdates && !options.openPaused) {
-            startTraining();
+        if (trainingHall) {
+            // the training hall is a live practice room: the hero is ready to fight from the first frame
+            prevRmb = Gdx.input.isButtonPressed(Input.Buttons.RIGHT);
+            prevSpace = Gdx.input.isKeyPressed(Input.Keys.SPACE);
+            resetPractice();
         }
     }
 
@@ -267,9 +307,7 @@ public final class InteriorScreen extends ScreenAdapter {
         scriptedClickFrame = scripted;
         if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE) && !game.updateOverlay.isOpen()) {
             scriptedClickFrame = false;
-            if (training) {
-                stopTraining();
-            } else if (dialogue.isOpen()) {
+            if (dialogue.isOpen()) {
                 dialogue.close();
             } else if (book.isOpen()) {
                 book.close();
@@ -282,16 +320,18 @@ public final class InteriorScreen extends ScreenAdapter {
             prevLmb = lmb;
             clicked = false;
         }
-        if (!paused && !journalOpen && !book.isOpen() && !training && !dialogue.isOpen()
+        if (!paused && !journalOpen && !book.isOpen() && !dialogue.isOpen()
                 && Gdx.input.isKeyJustPressed(Input.Keys.J)) {
             journalOpen = true;
             game.audio.play("ui_switch", 0.5f, 1.0f);
             prevLmb = lmb;
             clicked = false;
+            scriptedClickFrame = false;
         }
-        if (!paused && !journalOpen && !book.isOpen() && !training && !dialogue.isOpen()
+        if (!paused && !journalOpen && !book.isOpen() && !dialogue.isOpen()
                 && (Gdx.input.isKeyJustPressed(Input.Keys.F) || Gdx.input.isKeyJustPressed(Input.Keys.T))) {
             prevLmb = lmb;
+            scriptedClickFrame = false;
             openHero(TreeScreen.TAB_SUMMARY, TreeScreen.DESK_NONE);
             return;
         }
@@ -314,17 +354,23 @@ public final class InteriorScreen extends ScreenAdapter {
             prevLmb = lmb;
         } else if (!paused && !journalOpen) {
             updateDevDialog(dt);
-            updatePlayer(dt);
+            // while a rune is traced the world slows down, exactly like in the clearing
+            float timeScale = trainingHall && runeDrawing != null ? runeDrawing.slow : 1f;
+            updatePlayer(dt * timeScale);
             updateCamera(dt);
             updateMouseCoords();
-            if (training) {
-                if (updateTraining(dt)) return; // the trees button already switched the screen
+            if (updateDialog(dt)) return; // opened the shop / the dark lands
+            handleDialogueKeys();
+            // the notice timer waits for the conversation to end: "Выучено: ..." stays on screen for its full time
+            if (!dialogue.isOpen()) updateNotice(dt);
+            if (trainingHall) {
+                // live practice: the hero button, door, NPCs and props react to clicks, the rest is combat
+                updateHover();
+                if (updateTraining(dt, lmb, clicked)) return; // screen already switched and old screen disposed
             } else {
-                if (updateDialog(dt)) return; // opened the shop
-                handleDialogueKeys();
-                // the notice timer waits for the conversation to end: "Выучено: ..." stays on screen for its full time
-                if (!dialogue.isOpen()) updateNotice(dt);
-                if (handleMouse()) return; // exit / forge already switched the screen
+                if (handleMouse(lmb, clicked)) return; // exit / forge already switched the screen
+                prevLmb = lmb && !scriptedClickFrame;
+                scriptedClickFrame = false;
                 if (updateExit(dt)) return; // screen already switched and old screen disposed
             }
             updateAmbient(dt);
@@ -403,7 +449,14 @@ public final class InteriorScreen extends ScreenAdapter {
         hudCam.update();
         batch.setProjectionMatrix(hudCam.combined);
         batch.begin();
-        if (!journalOpen) {
+        if (trainingHall) {
+            // the hall wears the battle HUD of the clearing: HP/MP panel, orb tray, slot bar, hero button
+            if (!journalOpen) {
+                fillCombatHud();
+                hud.drawCombatHud(batch, combatHud, game.run, viewWidth, wallTime);
+                if (!paused) hud.drawTreeButton(batch, game.loc, game.run, viewWidth, true, treeButtonHover(), wallTime);
+            }
+        } else if (!journalOpen) {
             hud.drawOrbsOnly(batch, game.run, game.run.elementId, wallTime, viewWidth);
             if (!book.isOpen()) hud.drawTreeButton(batch, game.loc, game.run, viewWidth, false, treeButtonHover(), wallTime);
         }
@@ -412,22 +465,34 @@ public final class InteriorScreen extends ScreenAdapter {
         } else if (journalOpen) {
             journal.draw(batch, game, viewWidth);
         } else {
+            if (trainingHall && !paused) {
+                // combat feedback, drawn like in the clearing
+                if (lastRune != null && lastRuneTimer > 0f) {
+                    hud.drawRuneReadout(batch, game.loc, game.data, lastRune, lastRuneId, Math.min(1f, lastRuneTimer / 0.45f));
+                }
+                if (trainToastTimer > 0f && trainToast != null && runeDrawing == null) {
+                    hud.boxTextCentered(batch, game.fonts.small, trainToast, viewWidth * 0.5f, 84f,
+                            tmp.set(trainToastColor.r, trainToastColor.g, trainToastColor.b, Math.min(1f, trainToastTimer / 0.4f)));
+                }
+            }
             if (dialogue.isOpen()) {
                 dialogue.draw(batch, game, game.art.white, viewWidth, mouseLogicalX, mouseLogicalY, wallTime);
-            } else if (noticeTimer > 0f && noticeSpeakerKey != null && !training) {
+            } else if (noticeTimer > 0f && noticeSpeakerKey != null) {
                 drawNotice(batch);
             }
             if (paused && !game.updateOverlay.isOpen()) {
                 hud.drawPause(batch, game.loc, viewWidth, true, game.updates != null ? game.updates.availableBadge() : null);
-            } else if (!paused && training) drawTrainingPanel(batch);
-            else if (!paused && !dialogue.isOpen()) drawTooltip(batch);
+            } else if (!paused && !dialogue.isOpen()) {
+                drawTooltip(batch);
+            }
         }
         if (game.updateOverlay.isOpen()) {
             game.updateOverlay.draw(batch, game.art.white, viewWidth);
             game.updateOverlay.drawCursor(batch, game.art.white);
         } else {
             if (game.updateOverlay.bannerVisible()) game.updateOverlay.drawBanner(batch, game.art.white, 10f, 320f);
-            drawCursor(batch);
+            // in the training hall the aim reticle replaces the arrow while the fight is on
+            if (!trainingHall || paused || journalOpen || dialogue.isOpen() || book.isOpen()) drawCursor(batch);
         }
         batch.end();
 
@@ -452,11 +517,31 @@ public final class InteriorScreen extends ScreenAdapter {
             len = 1f;
         }
         player.moving = len > 0.05f;
+        if (trainingHall && dashTimer > 0f) {
+            // dash toward the pointer: the same speed, cost and cooldown as in the clearing
+            dashTimer -= dt;
+            dashFxAccum += dt;
+            while (dashFxAccum >= 0.022f) {
+                dashFxAccum -= 0.022f;
+                fx.dashDust(player.pos.x, player.pos.y + 5f, dashDirX, dashDirY);
+            }
+            float dashSpeed = SandboxWorld.DASH_SPEED * trainMods.weapon.dashDistanceMul();
+            map.colliders.slideMove(player.pos, dashDirX * dashSpeed * dt, dashDirY * dashSpeed * dt, player.radius);
+            if (dashTimer <= 0f) dashTimer = 0f;
+            player.moving = false;
+            player.animDir = player.facingDir;
+            return;
+        }
+        float speed = player.speed;
+        if (trainingHall) {
+            if (trainCharging) speed *= 0.62f;
+            if (runeDrawing != null) speed *= 0.45f;
+        }
         if (player.moving) {
             player.walkTime += dt;
             player.animDir = dirFrom(mx, my);
             player.facingDir = player.animDir;
-            map.colliders.slideMove(player.pos, mx * player.speed * dt, my * player.speed * dt, player.radius);
+            map.colliders.slideMove(player.pos, mx * speed * dt, my * speed * dt, player.radius);
         } else {
             player.animDir = player.facingDir;
         }
@@ -535,9 +620,6 @@ public final class InteriorScreen extends ScreenAdapter {
                 game.switchScreen(new ShopScreen(game, options, true, player.pos.x, player.pos.y));
                 return true;
             }
-            if ("training".equals(scr)) {
-                startTraining();
-            }
             if ("dark_lands".equals(scr)) {
                 // the dark mentor opens the way to the dark clearing: dark orbs drop only there
                 game.run.savedAt = "clearing_dark";
@@ -590,6 +672,10 @@ public final class InteriorScreen extends ScreenAdapter {
         return map.dist(player.pos.x, player.pos.y, p.x, p.y + 8f) <= 46f;
     }
 
+    private boolean nearWall(InteriorMap.WallDecor w) {
+        return map.dist(player.pos.x, player.pos.y, w.x, w.y + 8f) <= 46f;
+    }
+
     private boolean nearExit() {
         return map.doorTrigger.contains(player.pos.x, player.pos.y)
                 || map.dist(player.pos.x, player.pos.y, map.doorX, 18f) <= 50f;
@@ -598,6 +684,7 @@ public final class InteriorScreen extends ScreenAdapter {
     private boolean hoverInRange() {
         if (hoverNpc != null) return nearNpc(hoverNpc);
         if (hoverProp != null) return nearProp(hoverProp);
+        if (hoverWall != null) return nearWall(hoverWall);
         return hoverExit && nearExit();
     }
 
@@ -629,37 +716,20 @@ public final class InteriorScreen extends ScreenAdapter {
                 runes ? TreeScreen.DESK_RUNES : TreeScreen.DESK_WEAPON));
     }
 
-    /** Hover detection + click interaction. Returns true when the door led back to town. */
-    private boolean handleMouse() {
-        boolean lmb = Gdx.input.isButtonPressed(Input.Buttons.LEFT);
-        boolean clicked = (lmb && !prevLmb) || scriptedClickFrame;
-        prevLmb = lmb && !scriptedClickFrame;
-        scriptedClickFrame = false;
-        if (dialogue.isOpen()) {
-            if (clicked) {
-                if (dialogue.isChoosing()) {
-                    int hov = dialogue.hoverOption(game, mouseLogicalX, mouseLogicalY, viewWidth);
-                    if (hov >= 0) dialogue.choose(game, hov);
-                } else {
-                    dialogue.advance(game);
-                }
-            }
-            hoverProp = null;
-            hoverNpc = null;
-            hoverExit = false;
-            return false;
-        }
+    /** True when the HUD hero button is hovered and clickable right now (under HP/MP in the training hall). */
+    private boolean treeButtonHover() {
+        return !paused && !journalOpen && !book.isOpen() && !dialogue.isOpen() && !game.updateOverlay.isOpen()
+                && hud.treeButtonHover(mouseLogicalX, mouseLogicalY, viewWidth, trainingHall);
+    }
+
+    /** Recomputes what the pointer is over; the HUD hero button swallows the pointer completely. */
+    private void updateHover() {
         hoverProp = null;
         hoverNpc = null;
+        hoverWall = null;
         hoverExit = false;
-        if (hud.treeButtonHover(mouseLogicalX, mouseLogicalY, viewWidth, false)) {
-            // the HUD hero button swallows the pointer: no world target / tooltip underneath it
-            if (clicked) {
-                openHero(TreeScreen.TAB_SUMMARY, TreeScreen.DESK_NONE);
-                return true;
-            }
-            return false;
-        }
+        if (dialogue.isOpen()) return;
+        if (hud.treeButtonHover(mouseLogicalX, mouseLogicalY, viewWidth, trainingHall)) return;
         for (int i = map.npcs.size - 1; i >= 0; i--) {
             InteriorMap.Npc n = map.npcs.get(i);
             if (mouseWorldX > n.x - 10f && mouseWorldX < n.x + 10f && mouseWorldY > n.y - 4f && mouseWorldY < n.y + 22f) {
@@ -679,87 +749,231 @@ public final class InteriorScreen extends ScreenAdapter {
             }
         }
         if (hoverNpc == null && hoverProp == null) {
+            for (int i = map.wallDecor.size - 1; i >= 0; i--) {
+                InteriorMap.WallDecor w = map.wallDecor.get(i);
+                if (!w.clickable) continue;
+                if (mouseWorldX > w.x - w.halfW && mouseWorldX < w.x + w.halfW
+                        && mouseWorldY > w.y - 2f && mouseWorldY < w.y + w.height) {
+                    hoverWall = w;
+                    break;
+                }
+            }
+        }
+        if (hoverNpc == null && hoverProp == null && hoverWall == null) {
             hoverExit = Math.abs(mouseWorldX - map.doorX) <= 24f && mouseWorldY <= 34f && mouseWorldY >= 0f;
         }
+    }
 
-        if (!clicked) return false;
-
-        if (hoverExit && nearExit()) {
-            exitToTown();
-            return true;
-        }
-        if (hoverNpc != null && nearNpc(hoverNpc)) {
-            openDialog(hoverNpc);
+    /** Hover + click interaction of the peaceful rooms. Returns true when the door / a prop led to another screen. */
+    private boolean handleMouse(boolean lmb, boolean clicked) {
+        if (dialogue.isOpen()) {
+            if (clicked) {
+                if (dialogue.isChoosing()) {
+                    int hov = dialogue.hoverOption(game, mouseLogicalX, mouseLogicalY, viewWidth);
+                    if (hov >= 0) dialogue.choose(game, hov);
+                } else {
+                    dialogue.advance(game);
+                }
+            }
+            hoverProp = null;
+            hoverNpc = null;
+            hoverWall = null;
+            hoverExit = false;
             return false;
         }
-        if (hoverProp != null && nearProp(hoverProp)) {
-            if ("forge_runeplate".equals(hoverProp.name)) {
-                // the rune plate opens the Sigil Forge
-                game.run.save();
-                game.audio.play("ui_switch", 0.6f, 1.1f);
-                game.switchScreen(new SigilForgeScreen(game, options, player.pos.x, player.pos.y));
+        updateHover();
+        boolean handled = false;
+        if (clicked) {
+            if (hud.treeButtonHover(mouseLogicalX, mouseLogicalY, viewWidth, false)) {
+                // the HUD hero button swallows the pointer: no world target / tooltip underneath it
+                openHero(TreeScreen.TAB_SUMMARY, TreeScreen.DESK_NONE);
                 return true;
             }
-            if ("forge_crucible".equals(hoverProp.name)) {
-                // the crucible opens the Orb Crucible: the only place where orbs are fused into other orbs
-                game.run.save();
-                game.audio.play("ui_switch", 0.6f, 1.1f);
-                game.switchScreen(new OrbCrucibleScreen(game, options, player.pos.x, player.pos.y));
+            if (hoverExit && nearExit()) {
+                exitToTown();
                 return true;
             }
-            if ("lib_pedestal".equals(hoverProp.name)) {
-                // the glowing book opens the Book of Knowledge overlay
-                game.audio.play("ui_switch", 0.5f, 1.05f);
-                book.openBook(game);
-                return false;
+            if (hoverNpc != null && nearNpc(hoverNpc)) {
+                openDialog(hoverNpc);
+            } else if (hoverProp != null && nearProp(hoverProp)) {
+                if (interactProp(hoverProp)) return true;
+            } else if (hoverWall != null && nearWall(hoverWall)) {
+                interactWall(hoverWall);
+            } else if (hoverNpc != null || hoverProp != null || hoverWall != null || hoverExit) {
+                game.audio.play("ui_switch", 0.3f, 0.55f); // too far away: muted click
             }
-            if ("train_dummy".equals(hoverProp.name)) {
-                startTraining();
-                return false;
-            }
-            if (hoverProp.name != null && hoverProp.name.startsWith("chest_")) {
-                openChest(hoverProp.name, hoverProp);
-                return false;
-            }
-            if ("desk_weapon".equals(hoverProp.name)) {
-                openDesk(false, hoverProp);
+        }
+        return handled;
+    }
+
+    /** Clicks a prop: opens the matching screen (returns true when the screen switched) or shows its notice. */
+    private boolean interactProp(InteriorMap.Prop p) {
+        if ("forge_runeplate".equals(p.name)) {
+            // the rune plate opens the Sigil Forge
+            game.run.save();
+            game.audio.play("ui_switch", 0.6f, 1.1f);
+            game.switchScreen(new SigilForgeScreen(game, options, player.pos.x, player.pos.y));
+            return true;
+        }
+        if ("forge_crucible".equals(p.name)) {
+            // the crucible opens the Orb Crucible: the only place where orbs are fused into other orbs
+            game.run.save();
+            game.audio.play("ui_switch", 0.6f, 1.1f);
+            game.switchScreen(new OrbCrucibleScreen(game, options, player.pos.x, player.pos.y));
+            return true;
+        }
+        if ("lib_pedestal".equals(p.name)) {
+            // the glowing book opens the Book of Knowledge overlay
+            game.audio.play("ui_switch", 0.5f, 1.05f);
+            book.openBook(game);
+            return false;
+        }
+        if (p.name != null && p.name.startsWith("chest_")) {
+            openChest(p.name, p);
+            return false;
+        }
+        if ("desk_weapon".equals(p.name)) {
+            openDesk(false, p);
+            return true;
+        }
+        if ("desk_rune".equals(p.name)) {
+            openDesk(true, p);
+            return true;
+        }
+        if ("school_altar".equals(p.name)) {
+            if (!game.run.elementChosen) {
+                openRitual();
                 return true;
             }
-            if ("desk_rune".equals(hoverProp.name)) {
-                openDesk(true, hoverProp);
-                return true;
-            }
-            if ("school_altar".equals(hoverProp.name)) {
-                if (!game.run.elementChosen) {
-                    openRitual();
-                    return true;
-                }
-                // the ritual is already done: remind the hero which element the altar answered with
-                noticeSpeakerKey = "prop.altar.name";
-                noticeTextKey = "prop.altar.notice";
-                noticeTextOverride = game.loc.f("prop.altar.chosen", game.loc.t("element." + game.run.elementId));
-                noticeTimer = 5.0f;
-                game.audio.play("ui_switch", 0.5f, 0.9f);
-                return false;
-            }
-            noticeSpeakerKey = hoverProp.nameKey;
-            noticeTextKey = hoverProp.noticeKey;
-            noticeTextOverride = null;
-            noticeTimer = 4.6f;
-            if ("school_cabinet".equals(hoverProp.name)) {
-                RunState r = game.run;
-                noticeTextOverride = game.loc.f("prop.cabinet.notice2",
-                        r.elementOrbs[0], r.elementOrbs[1], r.elementOrbs[2], r.elementOrbs[3], r.powerOrbs);
-                if (r.darkOrbs > 0) noticeTextOverride += game.loc.f("prop.cabinet.dark", r.darkOrbs);
-                noticeTimer = 6.0f;
-            }
+            // the ritual is already done: remind the hero which element the altar answered with
+            noticeSpeakerKey = "prop.altar.name";
+            noticeTextKey = "prop.altar.notice";
+            noticeTextOverride = game.loc.f("prop.altar.chosen", game.loc.t("element." + game.run.elementId));
+            noticeTimer = 5.0f;
             game.audio.play("ui_switch", 0.5f, 0.9f);
             return false;
         }
-        if (hoverNpc != null || hoverProp != null || hoverExit) {
-            game.audio.play("ui_switch", 0.3f, 0.55f); // too far away: muted click
+        if ("shop_barrel".equals(p.name)) {
+            // Marta lets the hero take one apple from the barrel per run
+            if (game.run.hasFlag("treat_apple")) {
+                game.audio.play("ui_switch", 0.35f, 0.7f);
+                showNotice(p, "prop.barrel.taken", null, 4.6f);
+            } else if (!Items.add(game.run, "apple")) {
+                game.audio.play("ui_switch", 0.3f, 0.55f);
+                noticeSpeakerKey = "prop.barrel.name";
+                noticeTextKey = "notice.chest.full";
+                noticeTextOverride = null;
+                noticeTimer = 4.6f;
+            } else {
+                game.run.setFlag("treat_apple");
+                game.run.save();
+                game.audio.play("orb_power", 0.6f, 1.12f);
+                for (int i = 0; i < 10; i++) {
+                    fx.ambient(p.x + rand(-10f, 10f), p.y + 18f + rand(-6f, 8f), rand(-18f, 18f), rand(16f, 34f),
+                            rand(0.4f, 0.8f), 2f, 1f, 0.7f, 0.36f, 0.95f, true);
+                }
+                showNotice(p, null, game.loc.f("notice.chest.found", game.loc.t(Items.byId("apple").nameKey)), 4.6f);
+            }
+            return false;
         }
+        if (propReaction(p)) {
+            showNotice(p, p.noticeKey, null, 4.6f);
+            return false;
+        }
+        if ("school_cabinet".equals(p.name)) {
+            RunState r = game.run;
+            String text = game.loc.f("prop.cabinet.notice2",
+                    r.elementOrbs[0], r.elementOrbs[1], r.elementOrbs[2], r.elementOrbs[3], r.powerOrbs);
+            if (r.darkOrbs > 0) text += game.loc.f("prop.cabinet.dark", r.darkOrbs);
+            showNotice(p, null, text, 6.0f);
+            return false;
+        }
+        showNotice(p, p.noticeKey, null, 4.6f);
         return false;
+    }
+
+    private void showNotice(InteriorMap.Prop p, String textKey, String override, float time) {
+        noticeSpeakerKey = p.nameKey;
+        noticeTextKey = textKey;
+        noticeTextOverride = override;
+        noticeTimer = time;
+        game.audio.play("ui_switch", 0.5f, 0.9f);
+    }
+
+    /**
+     * Small living reactions of the interactive props (particles + sound); the text comes from the
+     * prop's notice. Returns true when the prop is one of these hand-made interactions.
+     */
+    private boolean propReaction(InteriorMap.Prop p) {
+        switch (p.name) {
+            case "shop_cat": {
+                for (int i = 0; i < 6; i++) {
+                    fx.ambient(p.x + rand(-8f, 8f), p.y + rand(8f, 18f), rand(-8f, 8f), rand(14f, 26f),
+                            rand(0.6f, 1.0f), 2f, 1f, 0.55f, 0.6f, 0.95f, true);
+                }
+                return true;
+            }
+            case "forge_quench": {
+                // a splash of steam out of the quench barrel
+                for (int i = 0; i < 10; i++) {
+                    fx.ambient(p.x + rand(-8f, 8f), p.y + 22f, rand(-6f, 6f), rand(12f, 24f), rand(0.9f, 1.6f), 3f,
+                            0.78f, 0.82f, 0.9f, 0.42f, false);
+                }
+                for (int i = 0; i < 6; i++) {
+                    fx.ambient(p.x + rand(-6f, 6f), p.y + 22f, rand(-20f, 20f), rand(30f, 52f), rand(0.2f, 0.4f), 1.4f,
+                            0.7f, 0.9f, 1f, 0.9f, true);
+                }
+                return true;
+            }
+            case "forge_coalpit": {
+                // the coals flare up with a handful of embers
+                for (int i = 0; i < 14; i++) {
+                    fx.ambient(p.x + rand(-12f, 12f), p.y + 10f, rand(-16f, 16f), rand(26f, 60f), rand(0.5f, 0.9f), 1.6f,
+                            1f, rand(0.5f, 0.82f), 0.28f, 0.95f, true);
+                }
+                game.audio.play("cast_quick", 0.3f, 0.6f);
+                return true;
+            }
+            case "forge_grindstone": {
+                // a fan of sparks from the wheel
+                for (int i = 0; i < 12; i++) {
+                    fx.ambient(p.x + rand(-4f, 6f), p.y + 16f, rand(18f, 56f), rand(4f, 30f), rand(0.3f, 0.6f), 1.4f,
+                            1f, rand(0.62f, 0.86f), 0.34f, 0.95f, true);
+                }
+                return true;
+            }
+            case "lib_globe": {
+                for (int i = 0; i < 8; i++) {
+                    fx.ambient(p.x + rand(-12f, 12f), p.y + rand(16f, 30f), rand(-10f, 10f), rand(8f, 20f), rand(0.5f, 0.9f), 1.6f,
+                            0.78f, 0.72f, 1f, 0.85f, true);
+                }
+                return true;
+            }
+            case "school_hearth": {
+                for (int i = 0; i < 12; i++) {
+                    fx.ambient(p.x + rand(-14f, 14f), p.y + 26f + rand(-6f, 8f), rand(-8f, 8f), rand(18f, 40f), rand(0.5f, 0.9f), 1.8f,
+                            1f, rand(0.55f, 0.8f), 0.3f, 0.9f, true);
+                }
+                return true;
+            }
+            case "train_sandbag": {
+                tmp.set(1f, 0.86f, 0.55f, 1f);
+                fx.impact(p.x + rand(-4f, 4f), p.y + 20f, tmp);
+                fx.ambient(p.x + rand(-6f, 6f), p.y + 22f, rand(-10f, 10f), rand(8f, 20f), rand(0.4f, 0.7f), 2f, 0.86f, 0.76f, 0.56f, 0.8f, false);
+                return true;
+            }
+            default:
+                return false;
+        }
+    }
+
+    /** Wall-mounted notes (the school chalk board): same tooltip and notice language as props. */
+    private void interactWall(InteriorMap.WallDecor w) {
+        noticeSpeakerKey = w.nameKey;
+        noticeTextKey = w.noticeKey;
+        noticeTextOverride = null;
+        noticeTimer = 4.6f;
+        game.audio.play("ui_switch", 0.5f, 0.9f);
     }
 
     /**
@@ -1065,12 +1279,20 @@ public final class InteriorScreen extends ScreenAdapter {
             batch.setColor(1f, 0.86f, 0.6f, 0.09f * flick);
             batch.draw(game.art.glow, l.x - 6f, l.y - 6f, 12f, 12f);
         }
-        if (training) {
-            // dummy hit flash + projectile halos
-            if (trainFlash > 0f) {
-                float a = Math.min(1f, trainFlash / 0.2f);
-                batch.setColor(1f, 0.66f, 0.32f, 0.5f * a);
-                batch.draw(game.art.glow, DUMMY_X - 26f, DUMMY_Y - 26f, 52f, 52f);
+        if (trainingHall && combatRenderer != null) {
+            if (runeDrawing != null) combatRenderer.drawRuneGlow(batch, runeDrawing);
+            for (TrainWave w : waves) {
+                if (w.delay > 0f) continue;
+                float r = Math.min(w.maxRadius, w.speed * w.age);
+                combatRenderer.drawWaveRing(batch, w.x, w.y, r, Math.min(1f, w.age * w.speed / w.maxRadius), w.cr, w.cg, w.cb);
+            }
+            // dummy hit flashes + projectile halos
+            for (int i = 0; i < DUMMIES.length; i++) {
+                if (dummyFlash[i] > 0f) {
+                    float a = Math.min(1f, dummyFlash[i] / 0.2f);
+                    batch.setColor(1f, 0.66f, 0.32f, 0.5f * a);
+                    batch.draw(game.art.glow, DUMMIES[i][0] - 26f, DUMMIES[i][1] - 26f, 52f, 52f);
+                }
             }
             for (Bolt b : bolts) {
                 float s = b.charged ? 30f : 20f;
@@ -1078,8 +1300,7 @@ public final class InteriorScreen extends ScreenAdapter {
                 batch.draw(game.art.glow, b.x - s * 0.5f, b.y - s * 0.5f, s, s);
             }
             if (trainCharging) {
-                float full = trainFullCharge();
-                float pr = Math.min(1f, trainCharge / full);
+                float pr = Math.min(1f, trainCharge / Math.max(0.05f, trainChargeFull));
                 float s = 22f + 26f * pr + MathUtils.sin(time * 22f) * 2f;
                 batch.setColor(1f, 0.62f, 0.3f, 0.45f + 0.3f * pr);
                 batch.draw(game.art.glow, player.pos.x + 8f - s * 0.5f, player.pos.y + 8f - s * 0.5f, s, s);
@@ -1097,19 +1318,57 @@ public final class InteriorScreen extends ScreenAdapter {
             batch.setColor(Color.WHITE);
             batch.draw(b.region, b.x - w * 0.5f, b.y - h * 0.5f, w * 0.5f, h * 0.5f, w, h, 1f, 1f, ang);
         }
-        if (training && trainCharging) {
-            float full = trainFullCharge();
-            float pr = Math.min(1f, trainCharge / full);
+        if (trainingHall && trainCharging) {
+            float pr = Math.min(1f, trainCharge / Math.max(0.05f, trainChargeFull));
             Draw.pixelCircle(batch, game.art.white, Math.round(player.pos.x), Math.round(player.pos.y + 8f), 10f + 8f * pr, 2,
                     tmp.set(1f, 0.86f, 0.52f, 0.6f + 0.35f * pr));
         }
+        if (trainingHall && runeDrawing != null && combatRenderer != null) combatRenderer.drawRuneOverlay(batch, runeDrawing);
         batch.setColor(Color.WHITE);
         fx.drawText(batch);
-        if (!training && !book.isOpen() && !journalOpen) drawHoverHighlight(batch);
+        if (!book.isOpen() && !journalOpen) drawHoverHighlight(batch);
         // cozy vignette framing the room
         batch.setColor(1f, 1f, 1f, 0.62f);
         batch.draw(game.art.vignette, camX - halfW, camY - halfH, halfW * 2f, halfH * 2f);
         batch.setColor(Color.WHITE);
+        // the clearing's aim reticle while the practice is on (replaces the arrow cursor)
+        if (trainingHall && combatRenderer != null && !paused && !journalOpen && !book.isOpen() && !dialogue.isOpen()
+                && !game.updateOverlay.isOpen()) {
+            drawCombatReticle(batch);
+        }
+    }
+
+    /** Aim reticle of the clearing: element colour, charge ring, blast preview, crisp dot while tracing. */
+    private void drawCombatReticle(SpriteBatch batch) {
+        boolean tracing = runeDrawing != null;
+        Color c = new Color(1f, 0.72f, 0.38f, 1f);
+        boolean charging = false;
+        float progress = 0f;
+        SpellDef sp = activeSpellDef();
+        if (trainCharging) {
+            charging = true;
+            c.set(1f, 0.9f, 0.62f, 1f);
+            progress = Math.min(1f, trainCharge / Math.max(0.05f, trainChargeFull));
+        } else if (sp != null) {
+            ElementDef el = game.data.visual(sp.element);
+            c.set(Colors.hex(el.color));
+        }
+        if (!tracing && sp != null && "blast".equals(sp.archetype)) {
+            boolean chargingThis = trainCharging && trainChargeSpell == activeSpell;
+            float pr = chargingThis ? progress : 1f;
+            float radius;
+            float maxRange;
+            if (chargingThis) {
+                float power = 0.55f + 0.45f * pr;
+                radius = sp.charged.radius * (0.82f + 0.18f * power);
+                maxRange = sp.charged.range;
+            } else {
+                radius = sp.quick.radius;
+                maxRange = sp.quick.range;
+            }
+            combatRenderer.drawBlastPreview(batch, player.pos.x, player.pos.y + 7f, mouseWorldX, mouseWorldY, radius, maxRange, pr, chargingThis, c);
+        }
+        combatRenderer.drawAimReticle(batch, mouseWorldX, mouseWorldY, c, charging, progress, tracing);
     }
 
     // =========================================================================
@@ -1121,6 +1380,7 @@ public final class InteriorScreen extends ScreenAdapter {
         Color thin = tmp.set(1f, 0.86f, 0.56f, 0.34f + 0.16f * pulse);
         boolean hn = hoverNpc != null && nearNpc(hoverNpc);
         boolean hp = hoverProp != null && nearProp(hoverProp);
+        boolean hw = hoverWall != null && nearWall(hoverWall);
         boolean hx = hoverExit && nearExit();
 
         for (InteriorMap.Npc n : map.npcs) {
@@ -1149,6 +1409,19 @@ public final class InteriorScreen extends ScreenAdapter {
                 Draw.frame(batch, game.art.white, x0 - 1, y0 - 1, (x1 - x0) + 2, (y1 - y0) + 2, 1f, thin);
             }
             drawInteractSpark(batch, p.x, Math.min(p.y + p.height + 9f, viewTop - 12f));
+        }
+        for (InteriorMap.WallDecor w : map.wallDecor) {
+            if (!w.clickable || !nearWall(w)) continue;
+            int x0 = Math.round(w.x - w.halfW);
+            int y0 = Math.round(w.y - 2f);
+            int x1 = Math.round(w.x + w.halfW);
+            int y1 = Math.min(Math.round(w.y + w.height), viewTop - 4);
+            if (hw && w == hoverWall) {
+                bracket(batch, x0 - 3, y0 - 2, x1 + 3, y1 + 3, tmp.set(1f, 0.84f, 0.5f, 0.72f + 0.28f * pulse));
+            } else {
+                Draw.frame(batch, game.art.white, x0 - 1, y0 - 1, (x1 - x0) + 2, (y1 - y0) + 2, 1f, thin);
+            }
+            drawInteractSpark(batch, w.x, Math.min(w.y + w.height + 9f, viewTop - 12f));
         }
         if (nearExit()) {
             if (hx) {
@@ -1262,6 +1535,10 @@ public final class InteriorScreen extends ScreenAdapter {
             nameKey = hoverProp.nameKey;
             actionKey = "school_altar".equals(hoverProp.name) && game.run.elementChosen ? "act.altar.chosen" : hoverProp.actionKey;
             inRange = nearProp(hoverProp);
+        } else if (hoverWall != null) {
+            nameKey = hoverWall.nameKey;
+            actionKey = hoverWall.actionKey;
+            inRange = nearWall(hoverWall);
         } else if (hoverExit) {
             nameKey = "int.exit";
             actionKey = "act.exit";
@@ -1324,7 +1601,6 @@ public final class InteriorScreen extends ScreenAdapter {
         if (paused || journalOpen) active = false;
         else if (book.isOpen()) active = book.chapterAt(mouseLogicalX, mouseLogicalY, viewWidth) >= 0
                 || book.isOverClose(mouseLogicalX, mouseLogicalY, viewWidth);
-        else if (training) active = trainingUiHover() || treeButtonHover();
         else if (dialogue.isOpen()) active = dialogue.isChoosing() && dialogue.hoverOption(game, mouseLogicalX, mouseLogicalY, viewWidth) >= 0;
         else active = hoverInRange() || treeButtonHover();
         Color hi = active ? CUR_HI_ACTIVE : CUR_HI;
@@ -1375,323 +1651,542 @@ public final class InteriorScreen extends ScreenAdapter {
     }
 
     // =========================================================================
-    // Training dummy practice (training hall): cast real spells at the dummy
+    // Training hall: live practice with the combat rules and HUD of the clearing
     // =========================================================================
 
-    /** Spells available in practice: the battle loadout picked for slots 1-2 (repaired against data order). */
-    private String[] trainSpellIds() {
-        return Loadout.spellIds(game.run, game.data);
-    }
-
-    private int trainSpellCount() {
-        int n = 0;
-        for (String id : trainSpellIds()) if (id != null) n++;
-        return n;
-    }
-
-    /** Spell of practice chip {@code slot} (0/1), or null when the slot is empty. */
-    private SpellDef trainSpellDef(int slot) {
-        String[] ids = trainSpellIds();
-        if (slot < 0 || slot >= ids.length || ids[slot] == null) return null;
-        return game.data.spell(ids[slot]);
-    }
-
-    private void startTraining() {
-        if (!game.run.elementChosen) {
-            // before the ritual the hero knows no spells at all: send him to the Altar of the Elements first
-            training = false;
-            noticeSpeakerKey = "prop.altar.name";
-            noticeTextKey = "notice.ritual.training";
-            noticeTextOverride = null;
-            noticeTimer = 5.0f;
-            game.audio.play("ui_switch", 0.3f, 0.55f);
-            return;
-        }
-        training = true;
-        noticeTimer = 0f;
-        noticeSpeakerKey = null;
-        noticeTextKey = null;
-        noticeTextOverride = null;
+    /** (Re)starts the live practice of the hall: full mana, clean field, fresh build modifiers. */
+    private void resetPractice() {
         trainMods = PlayerMods.compute(game.run);
-        trainMana = trainMaxMana = 100f + Math.max(0, game.run.bonusMaxMana) + trainMods.maxMana;
-        trainSpell = 0;
-        trainCooldown = 0f;
+        trainMaxMana = 100f + Math.max(0, game.run.bonusMaxMana) + trainMods.maxMana;
+        trainMana = trainMaxMana;
+        activeSpell = 0;
         trainCharging = false;
         trainCharge = 0f;
-        trainStart = wallTime;
-        trainTotal = 0f;
-        trainLast = 0f;
-        trainFlash = 0f;
-        trainHits.clear();
+        trainChargeFx = 0f;
+        runeDrawing = null;
+        prevRuneHeld = -1;
+        lastRune = null;
+        lastRuneTimer = 0f;
+        manaDeniedFlash = 0f;
+        trainToast = null;
+        trainToastTimer = 0f;
+        dashCooldown = 0f;
+        dashTimer = 0f;
+        delayedBlasts.clear();
+        waves.clear();
         bolts.clear();
-        trainSecond = false;
-        trainSecondTimer = 0f;
+        dummyFlash[0] = dummyFlash[1] = 0f;
         trainDemoQuick = 0.45f;
         trainDemoCharge = 1.3f;
-        prevLmb = Gdx.input.isButtonPressed(Input.Buttons.LEFT);
-        prevRmb = Gdx.input.isButtonPressed(Input.Buttons.RIGHT);
-        game.audio.play("ui_switch", 0.5f, 1.05f);
+        trainDemoRune = 3.0f;
+        demoTarget = 0;
+        demoRuneSlot = -1;
     }
 
-    private void stopTraining() {
-        training = false;
-        trainCharging = false;
-        trainCharge = 0f;
-        bolts.clear();
-        game.audio.play("ui_switch", 0.45f, 0.9f);
+    private String spellId(int slot) {
+        String[] ids = Loadout.spellIds(game.run, game.data);
+        return slot >= 0 && slot < ids.length ? ids[slot] : null;
     }
 
-    private float[] trainPanelRect() {
-        float pw = Math.min(600f, viewWidth - 36f);
-        float px = Math.round(viewWidth * 0.5f - pw * 0.5f);
-        return new float[]{px, 8f, pw, 86f};
+    private String runeId(int slot) {
+        String[] ids = Loadout.runeIds(game.run, game.data);
+        return slot >= 0 && slot < ids.length ? ids[slot] : null;
     }
 
-    private float[] trainEndRect() {
-        float[] p = trainPanelRect();
-        return new float[]{p[0] + p[2] - 160f, p[1] + 36f, 148f, 26f};
+    private SpellDef activeSpellDef() {
+        String id = spellId(activeSpell);
+        return id == null ? null : game.data.spell(id);
     }
 
-    private float[] trainChipRect(int i) {
-        float[] p = trainPanelRect();
-        return new float[]{p[0] + 12f + i * 182f, p[1] + 36f, 174f, 26f};
+    /** Full charge time of the spell's charged form with the current cast speed bonuses (same as in the clearing). */
+    private float chargeTime(SpellDef spell) {
+        return Math.max(0.05f, spell.charged.chargeTime / trainMods.castSpeedMul());
     }
 
-    private boolean inRect(float mx, float my, float[] r) {
-        return mx >= r[0] && mx <= r[0] + r[2] && my >= r[1] && my <= r[1] + r[3];
+    private void denyMana() {
+        manaDeniedFlash = 0.45f;
+        trainToast = game.loc.t("ui.notEnoughMana");
+        trainToastColor.set(1f, 0.48f, 0.42f, 1f);
+        trainToastTimer = 1.7f;
+        game.audio.play("ui_switch", 0.6f, 0.55f);
     }
 
-    private boolean trainingUiHover() {
-        if (!training) return false;
-        if (inRect(mouseLogicalX, mouseLogicalY, trainEndRect())) return true;
-        for (int i = 0; i < 2 && trainSpellDef(i) != null; i++) {
-            if (inRect(mouseLogicalX, mouseLogicalY, trainChipRect(i))) return true;
-        }
-        return false;
+    private void ritualNotice() {
+        noticeSpeakerKey = "prop.altar.name";
+        noticeTextKey = "notice.ritual.training";
+        noticeTextOverride = null;
+        noticeTimer = 5.0f;
+        game.audio.play("ui_switch", 0.3f, 0.55f);
     }
 
-    /** True when the pointer is over the bottom training panel (so clicks there don't cast). */
-    private boolean inTrainingPanel() {
-        float[] p = trainPanelRect();
-        return mouseLogicalX >= p[0] - 6f && mouseLogicalX <= p[0] + p[2] + 6f
-                && mouseLogicalY >= p[1] - 12f && mouseLogicalY <= p[1] + p[3] + 8f;
+    /** The hall's HUD state for the shared battle HUD (HP/MP panel, orb tray, slot bar). */
+    private void fillCombatHud() {
+        combatHud.reset();
+        combatHud.hp = combatHud.maxHp = 100f + Math.max(0, game.run.bonusMaxHp) + trainMods.maxHp;
+        combatHud.mana = trainMana;
+        combatHud.maxMana = trainMaxMana;
+        combatHud.manaDeniedFlash = manaDeniedFlash;
+        combatHud.spellIds[0] = spellId(0);
+        combatHud.spellIds[1] = spellId(1);
+        combatHud.runeIds[0] = runeId(0);
+        combatHud.runeIds[1] = runeId(1);
+        combatHud.activeSpell = activeSpell;
+        combatHud.charging = trainCharging;
+        combatHud.chargingSpell = trainChargeSpell;
+        combatHud.chargeElapsed = trainCharge;
+        combatHud.chargeFull = trainChargeFull;
+        combatHud.tracingSlot = runeDrawing != null ? runeDrawing.slot : -1;
+        combatHud.manaCostMul = trainMods.manaCostMul();
     }
 
-    /** True when the global trees button is hovered and clickable right now. */
-    private boolean treeButtonHover() {
-        return !paused && !journalOpen && !book.isOpen() && !dialogue.isOpen() && !game.updateOverlay.isOpen()
-                && hud.treeButtonHover(mouseLogicalX, mouseLogicalY, viewWidth, false);
-    }
-
-    /** Returns true when the trees button was clicked and the screen was switched. */
-    private boolean updateTraining(float dt) {
-        trainCooldown = Math.max(0f, trainCooldown - dt);
-        trainMana = Math.min(trainMaxMana, trainMana + 11f * dt);
-        if (trainFlash > 0f) trainFlash -= dt;
-
-        if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_1) || Gdx.input.isKeyJustPressed(Input.Keys.NUMPAD_1)) trainSpell = 0;
-        if ((Gdx.input.isKeyJustPressed(Input.Keys.NUM_2) || Gdx.input.isKeyJustPressed(Input.Keys.NUMPAD_2))
-                && trainSpellDef(1) != null) trainSpell = 1;
-
-        boolean lmb = Gdx.input.isButtonPressed(Input.Buttons.LEFT);
-        boolean rmb = Gdx.input.isButtonPressed(Input.Buttons.RIGHT);
-        boolean lmbClick = (lmb && !prevLmb) || scriptedClickFrame; // scripted clicks (--clicks) count as clicks here too
-        boolean rmbPress = rmb && !prevRmb;
+    /** Clicks the hero button / door / NPC / props, then runs the combat frame of the hall. */
+    private boolean updateTraining(float realDt, boolean lmb, boolean clicked) {
+        boolean switched = updateTrainingFrame(realDt, lmb, clicked);
         prevLmb = lmb && !scriptedClickFrame;
-        prevRmb = rmb;
         scriptedClickFrame = false;
-        int spells = trainSpellCount();
-        boolean overHud = mouseLogicalX >= viewWidth - 225f && mouseLogicalY >= 306f; // orb HUD at the top right
+        return switched;
+    }
 
-        if (lmbClick) {
-            if (hud.treeButtonHover(mouseLogicalX, mouseLogicalY, viewWidth, false)) {
+    private boolean updateTrainingFrame(float realDt, boolean lmb, boolean clicked) {
+        if (dialogue.isOpen()) {
+            if (clicked) {
+                if (dialogue.isChoosing()) {
+                    int hov = dialogue.hoverOption(game, mouseLogicalX, mouseLogicalY, viewWidth);
+                    if (hov >= 0) dialogue.choose(game, hov);
+                } else {
+                    dialogue.advance(game);
+                }
+            }
+            return false;
+        }
+        boolean consumed = false;
+        if (clicked) {
+            if (hud.treeButtonHover(mouseLogicalX, mouseLogicalY, viewWidth, true)) {
                 openHero(TreeScreen.TAB_SUMMARY, TreeScreen.DESK_NONE);
                 return true;
             }
-            if (inRect(mouseLogicalX, mouseLogicalY, trainEndRect())) {
-                stopTraining();
-                return false;
+            if (hoverExit && nearExit()) {
+                exitToTown();
+                return true;
             }
-            for (int i = 0; i < spells; i++) {
-                if (inRect(mouseLogicalX, mouseLogicalY, trainChipRect(i))) {
-                    trainSpell = i;
-                    game.audio.play("ui_switch", 0.3f, 1.1f);
-                    lmbClick = false;
-                }
-            }
-        }
-
-        if (options.trainDemo) {
-            // scripted practice for screenshots: quick bolts + charged blasts at the dummy
-            trainMana = trainMaxMana;
-            trainDemoQuick -= dt;
-            if (trainDemoQuick <= 0f) {
-                trainDemoQuick = 0.48f;
-                trainSpell = 0;
-                castTrainingSpell(false, 1f, DUMMY_X, DUMMY_Y + rand(-4f, 4f));
-            }
-            trainDemoCharge -= dt;
-            if (trainDemoCharge <= 0f) {
-                trainDemoCharge = 2.0f;
-                if (spells > 1) trainSpell = 1;
-                castTrainingSpell(true, 1f, DUMMY_X + rand(-14f, 14f), DUMMY_Y + rand(-8f, 8f));
-                trainSpell = 0;
-            }
-        } else {
-            if (lmbClick && !inTrainingPanel() && !overHud && trainCooldown <= 0f) {
-                castTrainingSpell(false, 1f, mouseWorldX, mouseWorldY);
-            }
-            if (rmbPress && !inTrainingPanel() && !overHud) {
-                trainCharging = true;
-                trainCharge = 0f;
-                trainChargeSpell = trainSpell;
-                game.audio.play("charge_up", 0.3f, 1.0f);
-            }
-            if (trainCharging) {
-                if (trainChargeSpell != trainSpell) {
-                    trainCharging = false;
-                    trainCharge = 0f;
-                } else if (rmb && !inTrainingPanel()) {
-                    trainCharge = Math.min(trainFullCharge(), trainCharge + dt);
-                } else if (!rmb) {
-                    float frac = Math.min(1f, trainCharge / trainFullCharge());
-                    trainCharging = false;
-                    castTrainingSpell(true, frac, mouseWorldX, mouseWorldY);
-                }
+            if (hoverNpc != null && nearNpc(hoverNpc)) {
+                openDialog(hoverNpc);
+                consumed = true;
+            } else if (hoverProp != null && nearProp(hoverProp)) {
+                if (interactProp(hoverProp)) return true;
+                consumed = true;
+            } else if (hoverWall != null && nearWall(hoverWall)) {
+                interactWall(hoverWall);
+                consumed = true;
+            } else if (hoverNpc != null || hoverProp != null || hoverWall != null || hoverExit) {
+                game.audio.play("ui_switch", 0.3f, 0.55f); // too far away: muted click
+                consumed = true;
             }
         }
-        updateBolts(dt);
-        if (trainSecond) {
-            trainSecondTimer -= dt;
-            if (trainSecondTimer <= 0f) {
-                trainSecond = false;
-                fx.explosion(trainSecondX, trainSecondY, trainSecondRadius * 1.7f, trainSecondR, trainSecondG, trainSecondB);
-                game.audio.play("explosion", 0.5f, 0.86f);
-                if (trainSecondHit > 0f) applyDummyHit(trainSecondHit, true, trainSecondR, trainSecondG, trainSecondB);
-            }
-        }
+        updateCombat(realDt, lmb, clicked && !consumed && !scriptedClickFrame);
         return false;
     }
 
-    /** Full charge time of the selected training spell with the Core Tree cast speed bonuses. */
-    private float trainFullCharge() {
-        SpellDef sp = trainSpellDef(trainSpell);
-        if (sp == null) return 0.1f;
-        return Math.max(0.05f, sp.charged.chargeTime / trainMods.castSpeedMul());
+    /** One frame of the clearing's combat rules inside the training hall. */
+    private void updateCombat(float realDt, boolean lmb, boolean castClick) {
+        boolean rmb = Gdx.input.isButtonPressed(Input.Buttons.RIGHT);
+        boolean space = Gdx.input.isKeyPressed(Input.Keys.SPACE);
+        boolean rmbPress = rmb && !prevRmb;
+        boolean spacePress = space && !prevSpace;
+        prevRmb = rmb;
+        prevSpace = space;
+        float dt = realDt * (runeDrawing != null ? runeDrawing.slow : 1f);
+
+        if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_1) || Gdx.input.isKeyJustPressed(Input.Keys.NUMPAD_1)) activeSpell = 0;
+        if ((Gdx.input.isKeyJustPressed(Input.Keys.NUM_2) || Gdx.input.isKeyJustPressed(Input.Keys.NUMPAD_2)) && spellId(1) != null) {
+            activeSpell = 1;
+        }
+        // mana: only passive regeneration, exactly like the clearing
+        trainMana = Math.min(trainMaxMana, trainMana + 11f * trainMods.manaRegenMul() * dt);
+        manaDeniedFlash = Math.max(0f, manaDeniedFlash - realDt);
+        if (trainToastTimer > 0f) trainToastTimer = Math.max(0f, trainToastTimer - realDt);
+        if (lastRuneTimer > 0f) lastRuneTimer = Math.max(0f, lastRuneTimer - realDt);
+        for (int i = 0; i < DUMMIES.length; i++) dummyFlash[i] = Math.max(0f, dummyFlash[i] - dt);
+        dashCooldown = Math.max(0f, dashCooldown - dt);
+
+        // aim + facing
+        float ax = mouseWorldX - player.pos.x;
+        float ay = mouseWorldY - (player.pos.y + 8f);
+        if (ax * ax + ay * ay > 1f) {
+            player.facing = MathUtils.atan2(ay, ax);
+            player.facingDir = dirFrom(MathUtils.cos(player.facing), MathUtils.sin(player.facing));
+        }
+
+        // dash toward the pointer (Space): spends mana and respects the Weapon Tree
+        if (spacePress && dashCooldown <= 0f && dashTimer <= 0f && runeDrawing == null) {
+            float dashCost = SandboxWorld.DASH_COST * trainMods.manaCostMul();
+            if (trainMana + 1e-3f < dashCost) {
+                denyMana();
+            } else {
+                float dx = mouseWorldX - player.pos.x;
+                float dy = mouseWorldY - (player.pos.y + 6f);
+                float len = (float) Math.sqrt(dx * dx + dy * dy);
+                if (len < 2f) {
+                    dx = MathUtils.cos(player.facing);
+                    dy = MathUtils.sin(player.facing);
+                    len = 1f;
+                }
+                trainMana -= dashCost;
+                dashDirX = dx / len;
+                dashDirY = dy / len;
+                dashTimer = SandboxWorld.DASH_TIME;
+                dashCooldown = SandboxWorld.DASH_COOLDOWN * trainMods.weapon.dashCooldownMul();
+                dashFxAccum = 0f;
+                game.audio.play("dash", 0.8f, 0.95f + rng.nextFloat() * 0.1f);
+                fx.dashDust(player.pos.x, player.pos.y + 5f, dashDirX, dashDirY);
+            }
+        }
+
+        // ---- combat rune tracing (keys 3/4 held), identical to the clearing ----
+        int held = -1;
+        if (runeDrawing == null) {
+            if (Gdx.input.isKeyPressed(Input.Keys.NUM_3) || Gdx.input.isKeyPressed(Input.Keys.NUMPAD_3)) held = 0;
+            else if (Gdx.input.isKeyPressed(Input.Keys.NUM_4) || Gdx.input.isKeyPressed(Input.Keys.NUMPAD_4)) held = 1;
+            if (options.trainDemo) {
+                trainDemoRune -= realDt;
+                RuneDef demoRune = runeId(0) != null ? game.data.rune(runeId(0)) : null;
+                if (trainDemoRune <= 0f && demoRune != null && trainMana >= demoRune.manaCost * trainMods.manaCostMul()) {
+                    trainDemoRune = 6.5f;
+                    demoRuneSlot = 0;
+                    demoJitter = wallTime * 3.1f;
+                    // aim the captured rune direction at the left dummy
+                    player.facing = MathUtils.atan2(DUMMIES[0][1] - (player.pos.y + 7f), DUMMIES[0][0] - player.pos.x);
+                    player.facingDir = dirFrom(MathUtils.cos(player.facing), MathUtils.sin(player.facing));
+                    demoRuneDuration = MathUtils.clamp(demoRune.timeLimit * trainMods.runes.traceTimeMul() * 0.55f, 1.25f, 1.7f);
+                    held = 0;
+                }
+            }
+            if (held >= 0 && held < 2 && runeId(held) != null && held != prevRuneHeld) startRune(held);
+            // before the ritual there is nothing to cast: a click reminds about the Altar of the Elements
+            if (castClick && held < 0) {
+                SpellDef sp = activeSpellDef();
+                if (sp == null) {
+                    if (!game.run.elementChosen) ritualNotice();
+                } else if (!trainCharging && trainMana + 1e-3f >= sp.quick.manaCost * trainMods.manaCostMul()) {
+                    castSpell(sp, false, 1f, mouseWorldX, mouseWorldY);
+                } else if (!trainCharging) {
+                    denyMana();
+                }
+            }
+        } else {
+            RuneDrawing rd = runeDrawing;
+            boolean pointer = lmb;
+            if (options.trainDemo && demoRuneSlot >= 0) {
+                // dev autopilot: the pointer follows the rune contour like the clearing demo pilot
+                float progress = Math.min(1f, (rd.elapsed + realDt) / demoRuneDuration);
+                float[] pt = WorldRenderer.pointOnPolyline(rd.rune.glyph, progress);
+                mouseWorldX = rd.worldX(pt[0] + MathUtils.sin(progress * 23f + demoJitter) * 0.012f);
+                mouseWorldY = rd.worldY(pt[1] + MathUtils.cos(progress * 19f + demoJitter) * 0.012f);
+                held = demoRuneSlot;
+                pointer = progress < 1f;
+                if (!pointer) {
+                    demoRuneSlot = -1;
+                    held = -1;
+                }
+            } else if (options.trainDemo) {
+                demoRuneSlot = -1;
+            }
+            if (rd.lmbEngaged && !pointer) {
+                // LMB released after being held: the rune is evaluated
+                finishRune();
+            } else {
+                if (pointer) {
+                    rd.lmbEngaged = true;
+                    int before = rd.points.size();
+                    rd.addPointer(mouseWorldX, mouseWorldY, false);
+                    if (rd.started && rd.points.size() > before) {
+                        runeSparkAccum += realDt;
+                        while (runeSparkAccum >= 0.025f) {
+                            runeSparkAccum -= 0.025f;
+                            fx.runeSpark(mouseWorldX, mouseWorldY, Colors.EMBER);
+                        }
+                    }
+                }
+                rd.elapsed += realDt;
+                if (held != rd.slot || rd.elapsed >= rd.timeLimit) finishRune();
+            }
+        }
+        prevRuneHeld = held;
+
+        // ---- spells (1/2 select, LMB quick cast, RMB hold for a charged cast) ----
+        if (options.trainDemo) {
+            // scripted practice for screenshots: quick bolts + charged blasts alternating between both dummies
+            trainMana = trainMaxMana;
+            trainDemoQuick -= realDt;
+            if (trainDemoQuick <= 0f) {
+                trainDemoQuick = 0.55f;
+                if (runeDrawing == null) {
+                    activeSpell = 0;
+                    SpellDef sp = activeSpellDef();
+                    if (sp != null) castSpell(sp, false, 1f, DUMMIES[demoTarget][0], DUMMIES[demoTarget][1] + rand(-4f, 4f));
+                    demoTarget = 1 - demoTarget;
+                }
+            }
+            trainDemoCharge -= realDt;
+            if (trainDemoCharge <= 0f) {
+                trainDemoCharge = 2.4f;
+                if (runeDrawing == null) {
+                    activeSpell = spellId(1) != null ? 1 : 0;
+                    SpellDef sp = activeSpellDef();
+                    if (sp != null) {
+                        castSpell(sp, true, 1f, DUMMIES[1 - demoTarget][0] + rand(-10f, 10f), DUMMIES[1 - demoTarget][1] + rand(-6f, 6f));
+                    }
+                    activeSpell = 0;
+                }
+            }
+            trainCharging = false;
+        } else if (runeDrawing == null) {
+            if (trainCharging) {
+                SpellDef spell = activeSpellDef();
+                if (trainChargeSpell != activeSpell || spell == null) {
+                    trainCharging = false;
+                } else if (rmb && !hud.treeButtonHover(mouseLogicalX, mouseLogicalY, viewWidth, true)) {
+                    trainCharge += dt;
+                    trainChargeFull = chargeTime(spell);
+                    trainChargeFx += dt;
+                    ElementDef el = game.data.visual(spell.element);
+                    Color c = Colors.hex(el.color);
+                    float fx0 = player.pos.x + MathUtils.cos(player.facing) * 8f;
+                    float fy0 = player.pos.y + 8f + MathUtils.sin(player.facing) * 8f;
+                    while (trainChargeFx >= 0.035f) {
+                        trainChargeFx -= 0.035f;
+                        fx.chargeMote(player.pos.x, player.pos.y + 8f, fx0, fy0, c);
+                    }
+                } else {
+                    trainCharging = false;
+                    float power = 0.55f + 0.45f * Math.min(1f, trainCharge / Math.max(0.05f, trainChargeFull));
+                    castSpell(spell, true, power, mouseWorldX, mouseWorldY);
+                }
+            }
+            if (rmbPress && !trainCharging) {
+                SpellDef spell = activeSpellDef();
+                if (spell == null) {
+                    if (!game.run.elementChosen) ritualNotice();
+                } else if (trainMana + 1e-3f < spell.charged.manaCost * trainMods.manaCostMul()) {
+                    denyMana();
+                } else {
+                    trainCharging = true;
+                    trainChargeSpell = activeSpell;
+                    trainCharge = 0f;
+                    trainChargeFx = 0f;
+                    trainChargeFull = chargeTime(spell);
+                    game.audio.play("charge_up", 0.55f, 0.95f + rng.nextFloat() * 0.1f);
+                }
+            }
+        }
+
+        updateBolts(dt);
+        updateWaves(dt);
+        updateDelayedBlasts(dt);
     }
 
-    private void castTrainingSpell(boolean charged, float frac, float aimX, float aimY) {
-        SpellDef sp = trainSpellDef(trainSpell);
-        if (sp == null) return;
-        SpellStage st = charged ? sp.charged : sp.quick;
-        // the training dummy uses the same build modifiers as the real clearing fight
-        float cost = (charged ? st.manaCost * Math.max(0.35f, 0.45f + 0.55f * frac) : st.manaCost) * trainMods.manaCostMul();
-        if (trainMana < cost) {
-            game.audio.play("ui_switch", 0.3f, 0.5f);
+    private void startRune(int slot) {
+        RuneDef rune = game.data.rune(runeId(slot));
+        float manaCost = rune.manaCost * trainMods.manaCostMul();
+        if (trainMana + 1e-3f < manaCost) {
+            denyMana();
+            return;
+        }
+        trainMana -= manaCost;
+        trainCharging = false;
+        runeSparkAccum = 0f;
+        // the big rune overlay stays clear of the HUD strip (bottom) and the top edge of the room
+        float half = SandboxWorld.RUNE_SIZE * 0.5f;
+        float halfViewW = viewWidth * 0.5f;
+        float minX = camX - halfViewW + 28f + half;
+        float maxX = camX + halfViewW - 28f - half;
+        float minY = 66f + half;
+        float maxY = VIEW_H - 28f - half;
+        float ox = MathUtils.clamp(player.pos.x, minX, Math.max(minX, maxX));
+        float oy = MathUtils.clamp(player.pos.y + SandboxWorld.RUNE_OFFSET_Y, minY, Math.max(minY, maxY));
+        RuneMods rm = trainMods.runes;
+        runeDrawing = new RuneDrawing(rune, slot, ox, oy, SandboxWorld.RUNE_SIZE, MathUtils.cos(player.facing), MathUtils.sin(player.facing),
+                rune.timeLimit * rm.traceTimeMul(), rm.threshold(rune.threshold), rm.traceSlow());
+        game.audio.play("rune_draw", 0.9f, 1f);
+    }
+
+    private void finishRune() {
+        RuneDrawing rd = runeDrawing;
+        if (rd == null) return;
+        runeDrawing = null;
+        RuneMatcher.Result result = RuneMatcher.evaluate(rd.rune.glyph, rd.normalizedPath(), rd.elapsed, rd.timeLimit, rd.threshold);
+        // the readout and the effect both use the effective power (Rune Tree "perfect stroke" included)
+        if (result.success) result.power = trainMods.runes.runePower(result.power);
+        lastRune = result;
+        lastRuneId = rd.rune.id;
+        lastRuneTimer = 2.8f;
+        float cx = player.pos.x;
+        float cy = player.pos.y + 10f;
+        if (result.success) {
+            game.audio.play("rune_success", 1f, 1f);
+            fx.runeSuccess(cx, cy, Colors.EMBER);
+            applyRuneEffect(rd, result.power);
+        } else {
+            game.audio.play("rune_fail", 0.9f, 1f);
+            fx.runeFail(cx, cy);
+        }
+    }
+
+    /** The same rune effects as in the clearing, aimed at the two straw dummies. */
+    private void applyRuneEffect(RuneDrawing rd, float power) {
+        RuneDef r = rd.rune;
+        ElementDef el = game.data.visual(r.element);
+        Color color = Colors.hex(el.color);
+        RuneMods rm = trainMods.runes;
+        float radius = r.radius * trainMods.radiusMul();
+        if ("lance".equals(r.archetype)) {
+            float dmg = r.damage * power * trainMods.damageMul() * rm.lanceDmgMul();
+            float speed = r.speed * rm.lanceSpeedMul();
+            float life = r.lifetime * rm.lanceLifeMul();
+            spawnLance(rd, 0f, speed, life, dmg, color, 1f);
+            if (rm.tripleLance) {
+                spawnLance(rd, 0.105f, speed, life, dmg * 0.55f, color, 0.9f);
+                spawnLance(rd, -0.105f, speed, life, dmg * 0.55f, color, 0.9f);
+            }
+        } else if ("nova".equals(r.archetype)) {
+            float dmg = r.damage * power * trainMods.damageMul() * rm.novaDmgMul() * (rm.secondNova ? 1.2f : 1f);
+            float nRadius = radius * rm.novaRadiusMul();
+            float nx = player.pos.x, ny = player.pos.y + 6f;
+            explodeAt(nx, ny, nRadius, dmg, color.r, color.g, color.b);
+            if (rm.secondNova) addDelayedBlast(nx, ny, nRadius, dmg * 0.5f, 0.32f, color.r, color.g, color.b);
+        } else if ("wave".equals(r.archetype)) {
+            float wDmg = r.damage * power * trainMods.damageMul() * rm.waveDmgMul();
+            float wRadius = radius * rm.waveRadiusMul();
+            float sx = player.pos.x, sy = player.pos.y + 6f;
+            addWave(sx, sy, wRadius, wDmg, 0f, color.r, color.g, color.b);
+            if (rm.waveEcho) addWave(sx, sy, wRadius, wDmg * 0.6f, 0.34f, color.r, color.g, color.b);
+            game.audio.play("explosion", 0.9f, 0.82f);
+        }
+    }
+
+    /** One lance of the rune: rotated by {@code angle} radians relative to the captured aim direction. */
+    private void spawnLance(RuneDrawing rd, float angle, float speed, float life, float dmg, Color color, float scale) {
+        float c = MathUtils.cos(angle), sn = MathUtils.sin(angle);
+        float ax = rd.aimX * c - rd.aimY * sn;
+        float ay = rd.aimX * sn + rd.aimY * c;
+        float ox = player.pos.x, oy = player.pos.y + 7f;
+        Bolt b = newBolt(ox + ax * 8f, oy + ay * 6f, ax * speed, ay * speed, life, dmg, 0f, 0f,
+                rd.rune.sprite, rd.rune.spriteScale * scale, color);
+        b.pierceLeft = rd.rune.pierce;
+        bolts.add(b);
+        if (angle == 0f) fx.muzzle(ox + ax * 10f, oy + ay * 8f, MathUtils.atan2(ay, ax), color);
+    }
+
+    private void addWave(float x, float y, float radius, float damage, float delay, float cr, float cg, float cb) {
+        TrainWave w = new TrainWave();
+        w.x = x;
+        w.y = y;
+        w.maxRadius = Math.max(20f, radius);
+        w.speed = Math.max(180f, radius / 0.46f);
+        w.delay = delay;
+        w.damage = damage;
+        w.cr = cr;
+        w.cg = cg;
+        w.cb = cb;
+        waves.add(w);
+    }
+
+    private void addDelayedBlast(float x, float y, float radius, float dmg, float delay, float r, float g, float b) {
+        DelayedBlast d = new DelayedBlast();
+        d.x = x;
+        d.y = y;
+        d.radius = radius;
+        d.dmg = dmg;
+        d.timer = delay;
+        d.r = r;
+        d.g = g;
+        d.b = b;
+        delayedBlasts.add(d);
+    }
+
+    private Bolt newBolt(float x, float y, float vx, float vy, float life, float dmg, float expRadius, float expDmg,
+                         String sprite, float scale, Color color) {
+        Bolt b = new Bolt();
+        b.x = x;
+        b.y = y;
+        b.vx = vx;
+        b.vy = vy;
+        b.life = life;
+        b.dmg = dmg;
+        b.expRadius = expRadius;
+        b.expDmg = expDmg;
+        b.r = color.r;
+        b.g = color.g;
+        b.b = color.b;
+        b.region = game.art.projectile(sprite);
+        b.scale = scale;
+        return b;
+    }
+
+    /** Quick / charged cast of the active spell with the build modifiers of the run (same numbers as the clearing). */
+    private void castSpell(SpellDef spell, boolean charged, float power, float aimX, float aimY) {
+        SpellStage st = charged ? spell.charged : spell.quick;
+        float cost = st.manaCost * trainMods.manaCostMul();
+        if (trainMana + 1e-3f < cost) {
+            denyMana();
             return;
         }
         trainMana -= cost;
-        ElementDef el = game.data.visual(sp.element);
-        Color col = Colors.hex(el.color);
-        float power = charged ? 0.45f + 0.55f * frac : 1f;
-        float hx = player.pos.x, hy = player.pos.y + 8f;
-        float dx = aimX - hx, dy = aimY - hy;
+        ElementDef el = game.data.visual(spell.element);
+        Color color = Colors.hex(el.color);
+        float ox = player.pos.x, oy = player.pos.y + 7f;
+        float dx = aimX - ox, dy = aimY - oy;
         float len = (float) Math.sqrt(dx * dx + dy * dy);
-        if (len < 0.001f) {
-            dx = 1f;
-            dy = 0f;
-            len = 1f;
+        float dirX = MathUtils.cos(player.facing), dirY = MathUtils.sin(player.facing);
+        if (len > 0.5f) {
+            dirX = dx / len;
+            dirY = dy / len;
         }
-        float ang = MathUtils.atan2(dy, dx);
-        // face the cast direction
-        player.facingDir = dirFrom(dx, dy);
-        player.animDir = player.facingDir;
-        // Weapon Tree: quick / charged damage are separate, blasts and bolts have their own modifiers
+        float hx = ox + dirX * 7f, hy = oy + dirY * 7f;
+        float ang = MathUtils.atan2(dirY, dirX);
         float dmgMul = trainMods.damageMul() * (charged ? trainMods.weapon.chargedDmgMul() : trainMods.weapon.quickDmgMul());
-        if ("projectile".equals(sp.archetype)) {
+        if ("projectile".equals(spell.archetype)) {
+            float dmg = st.damage * power * dmgMul;
             float speed = st.projectileSpeed * trainMods.weapon.projSpeedMul();
-            Bolt b = new Bolt();
-            b.x = hx + dx / len * 10f;
-            b.y = hy + dy / len * 10f;
-            b.vx = dx / len * speed;
-            b.vy = dy / len * speed;
-            b.life = st.lifetime;
-            b.dmg = st.damage * power * dmgMul;
-            b.expDmg = st.explosionRadius > 0f ? st.explosionDamage * power * dmgMul : 0f;
-            b.charged = charged;
-            b.r = col.r;
-            b.g = col.g;
-            b.b = col.b;
-            b.region = game.art.projectile(st.sprite);
-            b.scale = st.spriteScale * (charged ? 1.15f : 1f);
-            bolts.add(b);
+            float explRad = st.explosionRadius * trainMods.radiusMul() * trainMods.weapon.explRadiusMul();
+            float explDmg = st.explosionDamage * power * dmgMul;
+            float expR = st.explosionRadius > 0f ? explRad : 0f;
+            bolts.add(newBolt(hx, hy, dirX * speed, dirY * speed, st.lifetime, dmg, expR, explDmg,
+                    st.sprite, st.spriteScale * (charged ? 1.12f : 1f), color));
             if (!charged && trainMods.weapon.secondBolt) {
-                // twin spark: a lighter second bolt fans out on the other side
+                // «Двойная искра»: a lighter second bolt fans out to the other side on every quick cast
                 trainVolleySide = -trainVolleySide;
                 float fan = ang + 0.13f * trainVolleySide;
-                Bolt b2 = new Bolt();
-                b2.x = b.x;
-                b2.y = b.y;
-                b2.vx = MathUtils.cos(fan) * speed;
-                b2.vy = MathUtils.sin(fan) * speed;
-                b2.life = st.lifetime;
-                b2.dmg = b.dmg * 0.65f;
-                b2.expDmg = b.expDmg * 0.65f;
-                b2.charged = false;
-                b2.r = col.r;
-                b2.g = col.g;
-                b2.b = col.b;
-                b2.region = b.region;
-                b2.scale = st.spriteScale * 0.88f;
-                bolts.add(b2);
+                float sx = MathUtils.cos(fan), sy = MathUtils.sin(fan);
+                bolts.add(newBolt(ox + sx * 7f, oy + sy * 7f, sx * speed, sy * speed, st.lifetime, dmg * 0.65f,
+                        expR, explDmg * 0.65f, st.sprite, st.spriteScale * 0.88f, color));
             }
-            fx.muzzle(b.x, b.y, ang, col);
-            game.audio.play(charged ? "cast_charged" : "cast_quick", 0.5f, 1.0f);
-            trainCooldown = 0.2f;
+            fx.muzzle(hx, hy, ang, color);
         } else {
-            float ox = player.pos.x, oy = player.pos.y + 7f;
-            float ddx = aimX - ox, ddy = aimY - oy;
-            float dlen = (float) Math.sqrt(ddx * ddx + ddy * ddy);
-            float range = Math.max(10f, st.range * trainMods.weapon.blastRangeMul());
-            float tx = ox, ty = oy;
-            if (dlen > 0.01f) {
-                float cl = Math.min(dlen, range);
-                tx = ox + ddx / dlen * cl;
-                ty = oy + ddy / dlen * cl;
+            float range = st.range * trainMods.weapon.blastRangeMul();
+            float tx, ty;
+            if (len > 0.5f) {
+                float cl = Math.min(len, range);
+                tx = ox + dx / len * cl;
+                ty = oy + dy / len * cl;
+            } else {
+                tx = ox + dirX * range * 0.5f;
+                ty = oy + dirY * range * 0.5f;
             }
-            float radius = st.radius * (0.8f + 0.2f * power) * trainMods.radiusMul() * trainMods.weapon.blastRadiusMul();
             float dmg = st.damage * power * dmgMul;
-            fx.explosion(tx, ty, radius * 1.7f, col.r, col.g, col.b);
-            game.audio.play(charged ? "explosion" : "cast_quick", 0.5f, charged ? 0.9f : 1.12f);
-            float dist = dist(tx, ty, DUMMY_X, DUMMY_Y);
-            if (dist <= radius + 12f) {
-                float fall = dist <= radius * 0.55f ? 1f
-                        : Math.max(0.45f, 1f - 0.55f * (dist - radius * 0.55f) / (radius * 0.45f + 12f));
-                applyDummyHit(dmg * fall, charged, col.r, col.g, col.b);
-            }
+            float radius = st.radius * trainMods.radiusMul() * trainMods.weapon.blastRadiusMul() * (charged ? (0.82f + 0.18f * power) : 1f);
+            fx.muzzle(hx, hy, ang, color);
+            explodeAt(tx, ty, radius, dmg, color.r, color.g, color.b);
             if (charged && trainMods.weapon.secondBlast) {
-                trainSecond = true;
-                trainSecondTimer = 0.3f;
-                trainSecondX = tx;
-                trainSecondY = ty;
-                trainSecondRadius = radius;
-                trainSecondR = col.r;
-                trainSecondG = col.g;
-                trainSecondB = col.b;
-                trainSecondHit = 0f;
-                if (dist <= radius + 12f) {
-                    float fall2 = dist <= radius * 0.55f ? 1f
-                            : Math.max(0.45f, 1f - 0.55f * (dist - radius * 0.55f) / (radius * 0.45f + 12f));
-                    trainSecondHit = dmg * 0.55f * fall2;
-                }
+                // «Сдвоенный взрыв»: a delayed second detonation at a bit over half damage
+                addDelayedBlast(tx, ty, radius, dmg * 0.55f, 0.3f, color.r, color.g, color.b);
             }
-            trainCooldown = 0.24f;
         }
-    }
-
-    private static float dist(float x1, float y1, float x2, float y2) {
-        float dx = x1 - x2, dy = y1 - y2;
-        return (float) Math.sqrt(dx * dx + dy * dy);
+        if (charged) {
+            game.audio.play("cast_charged", 0.9f, 0.95f + rng.nextFloat() * 0.1f);
+        } else {
+            game.audio.play("cast_quick", 0.7f, 0.94f + rng.nextFloat() * 0.12f);
+        }
     }
 
     private void updateBolts(float dt) {
@@ -1702,86 +2197,100 @@ public final class InteriorScreen extends ScreenAdapter {
             b.life -= dt;
             tmp.set(b.r, b.g, b.b, 1f);
             fx.fireTrail(b.x, b.y, tmp);
-            float hd = dist(b.x, b.y, DUMMY_X, DUMMY_Y);
-            if (hd <= DUMMY_HIT_R) {
-                fx.impact(b.x, b.y, tmp);
-                if (b.expDmg > 0f) {
-                    fx.explosion(b.x, b.y, 26f, b.r, b.g, b.b);
-                    applyDummyHit(b.dmg + b.expDmg, b.charged, b.r, b.g, b.b);
-                } else {
-                    applyDummyHit(b.dmg, b.charged, b.r, b.g, b.b);
+            boolean remove = false;
+            for (int k = 0; k < DUMMIES.length; k++) {
+                int bit = 1 << k;
+                if ((b.hitMask & bit) != 0) continue;
+                if (map.dist(b.x, b.y, DUMMIES[k][0], DUMMIES[k][1]) > DUMMY_HIT_R + (b.pierceLeft > 0 ? 6f : 0f)) continue;
+                b.hitMask |= bit;
+                if (b.expRadius > 0f) {
+                    // charged projectile bursts on the dummy like in the clearing
+                    explodeAt(b.x, b.y, b.expRadius, b.dmg + b.expDmg, b.r, b.g, b.b);
+                    remove = true;
+                    break;
                 }
-                bolts.remove(i);
-                continue;
+                fx.impact(b.x, b.y, tmp);
+                applyDummyHit(k, b.dmg, b.charged, b.r, b.g, b.b);
+                if (b.pierceLeft > 0) {
+                    b.pierceLeft--;
+                } else {
+                    remove = true;
+                    break;
+                }
             }
-            if (b.life <= 0f || b.x < 10f || b.x > map.width - 10f || b.y < 14f || b.y > map.floorTop - 2f) {
+            if (remove || b.life <= 0f || b.x < 10f || b.x > map.width - 10f || b.y < 14f || b.y > map.floorTop - 2f) {
                 bolts.remove(i);
             }
         }
     }
 
-    private void applyDummyHit(float dmg, boolean big, float r, float g, float b) {
+    /** Expanding ultimate wave runes: the ring hurts every dummy it reaches, once (like the clearing). */
+    private void updateWaves(float dt) {
+        waveSparkAccum += dt;
+        boolean sparks = waveSparkAccum >= 0.035f;
+        if (sparks) waveSparkAccum = 0f;
+        for (int i = waves.size() - 1; i >= 0; i--) {
+            TrainWave w = waves.get(i);
+            if (w.delay > 0f) {
+                w.delay -= dt;
+                if (w.delay > 0f) continue;
+            }
+            w.age += dt;
+            float r = Math.min(w.maxRadius, w.speed * w.age);
+            for (int k = 0; k < DUMMIES.length; k++) {
+                int bit = 1 << k;
+                if ((w.hitMask & bit) != 0) continue;
+                float dx = DUMMIES[k][0] - w.x, dy = DUMMIES[k][1] - w.y;
+                float d = (float) Math.sqrt(dx * dx + dy * dy);
+                if (d <= r + 14f) {
+                    w.hitMask |= bit;
+                    // full damage near the hero, slightly less at the very edge of the wave
+                    float falloff = 1f - 0.22f * Math.min(1f, d / w.maxRadius);
+                    applyDummyHit(k, w.damage * falloff, w.damage >= 24f, w.cr, w.cg, w.cb);
+                }
+            }
+            if (sparks) {
+                for (int k = 0; k < 5; k++) {
+                    float a = rng.nextFloat() * MathUtils.PI2;
+                    float px = w.x + MathUtils.cos(a) * r;
+                    float py = w.y + MathUtils.sin(a) * r * 0.82f + 3f;
+                    fx.ambient(px, py, MathUtils.cos(a) * 26f, MathUtils.sin(a) * 18f + 14f, rand(0.22f, 0.55f),
+                            rand(1.4f, 2.6f), Math.min(1f, w.cr + 0.25f), Math.min(1f, w.cg + 0.22f),
+                            Math.min(1f, w.cb + 0.25f), 0.85f, true);
+                }
+            }
+            if (w.age * w.speed >= w.maxRadius + 26f) waves.remove(i);
+        }
+    }
+
+    private void updateDelayedBlasts(float dt) {
+        for (int i = delayedBlasts.size() - 1; i >= 0; i--) {
+            DelayedBlast d = delayedBlasts.get(i);
+            d.timer -= dt;
+            if (d.timer <= 0f) {
+                delayedBlasts.remove(i);
+                explodeAt(d.x, d.y, d.radius, d.dmg, d.r, d.g, d.b);
+            }
+        }
+    }
+
+    /** Explosion of any kind (spell blast, nova, charged burst): every dummy inside the radius is hit. */
+    private void explodeAt(float x, float y, float radius, float dmg, float cr, float cg, float cb) {
+        fx.explosion(x, y, radius, cr, cg, cb);
+        game.audio.play("explosion", 0.85f, 0.92f + rng.nextFloat() * 0.16f);
+        for (int i = 0; i < DUMMIES.length; i++) {
+            float d = map.dist(x, y, DUMMIES[i][0], DUMMIES[i][1]);
+            if (d <= radius + 10f) applyDummyHit(i, dmg, dmg >= 24f, cr, cg, cb);
+        }
+    }
+
+    private void applyDummyHit(int idx, float dmg, boolean big, float r, float g, float b) {
         float v = dmg * (0.92f + rng.nextFloat() * 0.16f);
-        trainTotal += v;
-        trainLast = v;
-        trainFlash = 0.2f;
-        trainHits.add(new float[]{wallTime, v});
-        if (trainHits.size() > 48) trainHits.remove(0);
+        dummyFlash[idx] = 0.2f;
         tmp.set(r, g, b, 1f);
-        fx.damageNumber(DUMMY_X + rand(-4f, 4f), DUMMY_Y + 26f, String.valueOf(Math.round(v)), tmp, big);
-        fx.impact(DUMMY_X + rand(-4f, 4f), DUMMY_Y + rand(-6f, 6f), tmp);
+        fx.damageNumber(DUMMIES[idx][0] + rand(-4f, 4f), DUMMIES[idx][1] + 26f, String.valueOf(Math.round(v)), tmp, big);
+        fx.impact(DUMMIES[idx][0] + rand(-4f, 4f), DUMMIES[idx][1] + rand(-6f, 6f), tmp);
         game.audio.play("hit_enemy", 0.4f, 0.95f + rng.nextFloat() * 0.15f);
-    }
-
-    private float trainDps() {
-        float since = Math.max(1f, Math.min(5f, wallTime - trainStart));
-        float sum = 0f;
-        for (float[] h : trainHits) if (wallTime - h[0] <= 5f) sum += h[1];
-        return sum / since;
-    }
-
-    private void drawTrainingPanel(SpriteBatch batch) {
-        float[] p = trainPanelRect();
-        float px = p[0], py = p[1], pw = p[2];
-        float mx = mouseLogicalX, my = mouseLogicalY;
-        Draw.rect(batch, game.art.white, px, py, pw, p[3], tmp.set(0.055f, 0.045f, 0.075f, 0.90f));
-        Draw.frame(batch, game.art.white, px, py, pw, p[3], 1f, tmp.set(0.9f, 0.72f, 0.46f, 0.48f));
-        Draw.rect(batch, game.art.white, px + 1f, py + p[3] - 2f, pw - 2f, 1f, tmp.set(1f, 0.9f, 0.72f, 0.1f));
-        text(batch, game.fonts.small, game.loc.t("train.title"), px + 12f, py + 76f, tmp.set(1f, 0.84f, 0.52f, 1f), true);
-
-        // spell chips
-        int spells = trainSpellCount();
-        for (int i = 0; i < spells; i++) {
-            SpellDef sp = trainSpellDef(i);
-            if (sp == null) continue;
-            float[] r = trainChipRect(i);
-            boolean act = i == trainSpell;
-            boolean hov = inRect(mx, my, r);
-            Draw.rect(batch, game.art.white, r[0], r[1], r[2], r[3], act ? tmp.set(0.17f, 0.125f, 0.14f, 0.94f) : tmp.set(0.085f, 0.07f, 0.11f, 0.82f));
-            Draw.frame(batch, game.art.white, r[0], r[1], r[2], r[3], 1f,
-                    act ? tmp.set(1f, 0.82f, 0.46f, 0.85f) : (hov ? tmp.set(0.8f, 0.72f, 0.6f, 0.5f) : tmp.set(0.55f, 0.47f, 0.42f, 0.26f)));
-            text(batch, game.fonts.tiny, (i + 1) + " · " + game.loc.t(sp.nameKey), r[0] + 7f, r[1] + r[3] - 7f,
-                    act ? tmp.set(1f, 0.94f, 0.78f, 1f) : tmp.set(0.82f, 0.78f, 0.74f, 0.9f), false);
-        }
-        // end button
-        float[] er = trainEndRect();
-        boolean eh = inRect(mx, my, er);
-        Draw.rect(batch, game.art.white, er[0], er[1], er[2], er[3], tmp.set(0.09f, 0.075f, 0.115f, 0.94f));
-        Draw.frame(batch, game.art.white, er[0], er[1], er[2], er[3], 1f, tmp.set(1f, 0.84f, 0.5f, eh ? 0.95f : 0.65f));
-        ctext(batch, game.fonts.small, game.loc.t("train.end"), er[0] + er[2] * 0.5f, er[1] + er[3] - 7f,
-                tmp.set(1f, 0.93f, 0.78f, 1f), false);
-
-        // mana bar + stats
-        float frac = Math.max(0f, Math.min(1f, trainMana / trainMaxMana));
-        Draw.rect(batch, game.art.white, px + 11f, py + 9f, 122f, 9f, tmp.set(0.03f, 0.025f, 0.045f, 0.95f));
-        Draw.rect(batch, game.art.white, px + 12f, py + 10f, 120f, 7f, tmp.set(0.12f, 0.14f, 0.24f, 1f));
-        if (frac > 0f) Draw.rect(batch, game.art.white, px + 12f, py + 10f, Math.max(1f, 120f * frac), 7f, tmp.set(0.35f, 0.6f, 0.9f, 1f));
-        text(batch, game.fonts.small, game.loc.f("train.mana", Math.round(trainMana), Math.round(trainMaxMana)),
-                px + 142f, py + 22f, tmp.set(0.82f, 0.84f, 0.9f, 0.9f), false);
-        String stats = game.loc.f("train.stats", Math.round(trainLast), String.format(java.util.Locale.ROOT, "%.1f", trainDps()), Math.round(trainTotal));
-        layout.setText(game.fonts.small, stats);
-        text(batch, game.fonts.small, stats, px + pw - 12f - layout.width, py + 22f, tmp.set(0.96f, 0.9f, 0.8f, 0.96f), true);
-        batch.setColor(Color.WHITE);
     }
 
     // =========================================================================

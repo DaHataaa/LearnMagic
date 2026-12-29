@@ -133,8 +133,8 @@ public final class TownDialogues {
                 break;
             }
             case "trainer": {
-                // opens the practice mode on the training dummy right in the hall
-                list.add(new DialogueBox.Option("dlg.trainer.practice.t", new String[0], "start_training"));
+                // the hall itself is the practice: Grom explains how it works, there is no start / finish
+                list.add(opt(loc, "dlg.trainer.hall.t", "dlg.trainer.hall", null));
                 list.add(opt(loc, "dlg.trainer.train.t", "dlg.trainer.train", null));
                 list.add(opt(loc, "dlg.trainer.sigils.t", "dlg.trainer.sigils", null));
                 break;
@@ -210,8 +210,6 @@ public final class TownDialogues {
             }
             case "open_shop":
                 return new Result(null, "shop");
-            case "start_training":
-                return new Result(null, "training");
             case "travel_dark": {
                 game.audio.play("ui_switch", 0.6f, 0.8f);
                 return new Result(null, "dark_lands");

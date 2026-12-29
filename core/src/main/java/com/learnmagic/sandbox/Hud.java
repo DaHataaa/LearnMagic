@@ -35,11 +35,56 @@ public final class Hud {
     private final GameData data;
     private final GlyphLayout layout = new GlyphLayout();
     private final Color tmp = new Color();
+    private final CombatHud combat = new CombatHud();
+
+    /**
+     * Everything the battle HUD shows: HP/MP, the two spell slots, the two rune slots and the
+     * charge / trace state. The clearing fills it from {@link SandboxWorld}; the training hall
+     * fills it from its own live practice, so both scenes draw the exact same battle HUD.
+     */
+    public static final class CombatHud {
+        public float hp = 100f, maxHp = 100f, mana = 100f, maxMana = 100f, manaDeniedFlash;
+        public final String[] spellIds = new String[2];
+        public final String[] runeIds = new String[2];
+        public int activeSpell;
+        public boolean charging;
+        public int chargingSpell;
+        public float chargeElapsed, chargeFull = 0.7f;
+        public int tracingSlot = -1;
+        public float manaCostMul = 1f;
+
+        public void reset() {
+            hp = maxHp = mana = maxMana = 100f;
+            manaDeniedFlash = 0f;
+            spellIds[0] = spellIds[1] = null;
+            runeIds[0] = runeIds[1] = null;
+            activeSpell = 0;
+            charging = false;
+            chargingSpell = 0;
+            chargeElapsed = 0f;
+            chargeFull = 0.7f;
+            tracingSlot = -1;
+            manaCostMul = 1f;
+        }
+    }
 
     public Hud(Art art, Fonts fonts, GameData data) {
         this.art = art;
         this.fonts = fonts;
         this.data = data;
+    }
+
+    /**
+     * Battle HUD of any combat scene: top-left HP/MP panel, top-right orb tray and the
+     * bottom-centre slot bar (spells 1/2, runes 3/4). The hero button goes under the HP/MP
+     * panel ({@code drawTreeButton(..., sandbox = true, ...)}).
+     */
+    public void drawCombatHud(SpriteBatch batch, CombatHud c, RunState run, float viewWidth, float time) {
+        this.W = viewWidth;
+        drawStatus(batch, c, time);
+        drawOrbPanel(batch, run, run.elementId, time);
+        drawSlots(batch, c, time);
+        batch.setColor(Color.WHITE);
     }
 
     /** Peaceful scenes (town) only show the orb tray in the top-right corner. */
@@ -126,9 +171,10 @@ public final class Hud {
             Draw.rect(batch, art.white, 0, 0, W, H, tmp.set(1f, 0.88f, 0.62f, 0.2f * (w.respawnFlash / 0.5f)));
         }
 
-        drawStatusPanel(batch, w, time);
+        fillCombat(combat, w);
+        drawStatus(batch, combat, time);
         drawOrbPanel(batch, w.run, w.player.elementId, time);
-        drawSlots(batch, w, time);
+        drawSlots(batch, combat, time);
         drawMessages(batch, w);
 
         if (w.dead) {
@@ -189,8 +235,27 @@ public final class Hud {
     // Top-left: HP / MP
     // =========================================================================
 
-    private void drawStatusPanel(SpriteBatch batch, SandboxWorld w, float time) {
+    /** Fills the shared battle HUD state from the clearing world. */
+    private void fillCombat(CombatHud c, SandboxWorld w) {
+        c.reset();
         Player p = w.player;
+        c.hp = p.hp;
+        c.maxHp = p.maxHp;
+        c.mana = p.mana;
+        c.maxMana = p.maxMana;
+        c.manaDeniedFlash = w.manaDeniedFlash;
+        for (int i = 0; i < 2 && i < p.spells.size; i++) c.spellIds[i] = p.spells.get(i);
+        for (int i = 0; i < 2 && i < p.runes.size; i++) c.runeIds[i] = p.runes.get(i);
+        c.activeSpell = p.activeSpell;
+        c.charging = p.charging;
+        c.chargingSpell = p.chargingSpell;
+        c.chargeElapsed = p.chargeElapsed;
+        c.chargeFull = p.chargeFull;
+        c.tracingSlot = w.runeDrawing != null ? w.runeDrawing.slot : -1;
+        c.manaCostMul = w.mods.manaCostMul();
+    }
+
+    private void drawStatus(SpriteBatch batch, CombatHud c, float time) {
         float px = 10f;
         float py = H - 10f - 42f; // 308
         float pw = 180f;
@@ -206,7 +271,7 @@ public final class Hud {
         float hpBarY = 333f;
         float hpBarW = 74f;
         float hpBarH = 8f;
-        float hpFrac = Math.max(0f, Math.min(1f, p.hp / p.maxHp));
+        float hpFrac = Math.max(0f, Math.min(1f, c.hp / c.maxHp));
         text(batch, fonts.small, "HP", px + 8f, 337f + cap * 0.5f, Colors.CREAM, true);
         Draw.rect(batch, art.white, hpBarX - 1f, hpBarY - 1f, hpBarW + 2f, hpBarH + 2f, tmp.set(0.03f, 0.025f, 0.045f, 0.95f));
         Draw.rect(batch, art.white, hpBarX, hpBarY, hpBarW, hpBarH, tmp.set(0.16f, 0.1f, 0.12f, 1f));
@@ -220,16 +285,16 @@ public final class Hud {
         for (int i = 1; i < 4; i++) {
             Draw.rect(batch, art.white, hpBarX + Math.round(hpBarW * i / 4f), hpBarY + 1f, 1f, hpBarH - 2f, tmp.set(0.05f, 0.04f, 0.07f, 0.55f));
         }
-        textRight(batch, fonts.small, Math.round(p.hp) + "/" + Math.round(p.maxHp), px + pw - 8f, 337f + cap * 0.5f, Colors.CREAM, true);
+        textRight(batch, fonts.small, Math.round(c.hp) + "/" + Math.round(c.maxHp), px + pw - 8f, 337f + cap * 0.5f, Colors.CREAM, true);
 
         // MP row
         float mpBarX = px + 30f;
         float mpBarY = 320f;
         float mpBarW = 74f;
         float mpBarH = 7f;
-        float mpFrac = Math.max(0f, Math.min(1f, p.mana / p.maxMana));
+        float mpFrac = Math.max(0f, Math.min(1f, c.mana / c.maxMana));
         text(batch, fonts.small, "MP", px + 8f, 323.5f + cap * 0.5f, Colors.CREAM, true);
-        float denied = w.manaDeniedFlash > 0f ? w.manaDeniedFlash / 0.45f : 0f;
+        float denied = c.manaDeniedFlash > 0f ? c.manaDeniedFlash / 0.45f : 0f;
         float shake = denied > 0f ? Math.round(MathUtils.sin(time * 70f) * 1.2f * denied) : 0f;
         Draw.rect(batch, art.white, mpBarX - 1f + shake, mpBarY - 1f, mpBarW + 2f, mpBarH + 2f, tmp.set(0.03f, 0.025f, 0.045f, 0.95f));
         Draw.rect(batch, art.white, mpBarX + shake, mpBarY, mpBarW, mpBarH, tmp.set(0.1f, 0.12f, 0.16f, 1f));
@@ -241,7 +306,7 @@ public final class Hud {
             Draw.rect(batch, art.white, mpBarX + 1f + shake, mpBarY + 1f, Math.max(0f, fillW - 2f), mpBarH - 2f, tmp.set(r, g, b, 1f));
             Draw.rect(batch, art.white, mpBarX + 1f + shake, mpBarY + mpBarH - 3f, Math.max(0f, fillW - 2f), 1f, tmp.set(0.72f, 0.95f, 1f, 0.45f));
         }
-        textRight(batch, fonts.small, Math.round(p.mana) + "/" + Math.round(p.maxMana), px + pw - 8f, 323.5f + cap * 0.5f, Colors.CREAM, true);
+        textRight(batch, fonts.small, Math.round(c.mana) + "/" + Math.round(c.maxMana), px + pw - 8f, 323.5f + cap * 0.5f, Colors.CREAM, true);
     }
 
     // =========================================================================
@@ -320,10 +385,7 @@ public final class Hud {
     // Bottom-centre: compact slots only (no hint text)
     // =========================================================================
 
-    private void drawSlots(SpriteBatch batch, SandboxWorld w, float time) {
-        Player p = w.player;
-        GameData data = w.data;
-
+    private void drawSlots(SpriteBatch batch, CombatHud c, float time) {
         float spellSize = 36f;
         float spellGap = 5f;
         float runeSize = 32f;
@@ -342,12 +404,13 @@ public final class Hud {
         Draw.rect(batch, art.white, startX - 7f, 51.5f, totalW + 14f, 1f, tmp.set(0.9f, 0.72f, 0.46f, 0.16f));
 
         // ---- spell slots (1/2) ----------------------------------------------
-        for (int i = 0; i < 2 && i < p.spells.size; i++) {
-            SpellDef spell = data.spell(p.spells.get(i));
+        for (int i = 0; i < 2; i++) {
+            if (c.spellIds[i] == null) continue;
+            SpellDef spell = data.spell(c.spellIds[i]);
             float sx = startX + i * (spellSize + spellGap);
-            boolean active = p.activeSpell == i;
-            boolean chargingThis = p.charging && p.chargingSpell == i && active;
-            boolean affordable = p.mana + 1e-3f >= spell.quick.manaCost;
+            boolean active = c.activeSpell == i;
+            boolean chargingThis = c.charging && c.chargingSpell == i && active;
+            boolean affordable = c.mana + 1e-3f >= spell.quick.manaCost;
 
             Draw.rect(batch, art.white, sx, spellY, spellSize, spellSize, tmp.set(0.07f, 0.055f, 0.09f, 0.86f));
             if (active) {
@@ -372,19 +435,20 @@ public final class Hud {
             textCentered(batch, fonts.tiny, Integer.toString(i + 1), sx + 7.5f, spellY + spellSize - 3f,
                     active ? tmp.set(1f, 0.9f, 0.68f, 1f) : tmp.set(0.9f, 0.85f, 0.8f, 0.82f), false);
             if (chargingThis) {
-                float full = Math.max(0.05f, p.chargeFull);
-                float pr = Math.min(1f, p.chargeElapsed / full);
+                float full = Math.max(0.05f, c.chargeFull);
+                float pr = Math.min(1f, c.chargeElapsed / full);
                 Draw.rect(batch, art.white, sx + 3f, spellY + 3f, spellSize - 6f, 4f, tmp.set(0.04f, 0.03f, 0.06f, 0.9f));
                 Draw.rect(batch, art.white, sx + 4f, spellY + 4f, Math.max(1f, (spellSize - 8f) * pr), 2f, tmp.set(1f, 0.82f, 0.46f, 1f));
             }
         }
 
         // ---- rune slots (3/4) -------------------------------------------------
-        for (int i = 0; i < 2 && i < p.runes.size; i++) {
-            RuneDef rune = data.rune(p.runes.get(i));
+        for (int i = 0; i < 2; i++) {
+            if (c.runeIds[i] == null) continue;
+            RuneDef rune = data.rune(c.runeIds[i]);
             float sx = runeStart + i * (runeSize + runeGap);
-            boolean tracing = w.runeDrawing != null && w.runeDrawing.slot == i;
-            boolean affordable = p.mana + 1e-3f >= rune.manaCost * w.mods.manaCostMul();
+            boolean tracing = c.tracingSlot == i;
+            boolean affordable = c.mana + 1e-3f >= rune.manaCost * c.manaCostMul;
             Color glyphCol;
             Draw.rect(batch, art.white, sx, runeY, runeSize, runeSize, tmp.set(0.065f, 0.05f, 0.085f, 0.86f));
             if (tracing) {
@@ -412,23 +476,7 @@ public final class Hud {
     private void drawMessages(SpriteBatch batch, SandboxWorld w) {
         // rune evaluation readout
         if (w.lastRune != null && w.lastRuneTimer > 0f) {
-            RuneMatcher.Result r = w.lastRune;
-            float a = Math.min(1f, w.lastRuneTimer / 0.45f);
-            String name = w.loc.t(w.data.rune(w.lastRuneId).nameKey);
-            int accPct = Math.round(r.accuracy * 100f);
-            int spdPct = Math.round(r.speed * 100f);
-            if (r.success) {
-                int bonus = Math.round((r.power - 1f) * 100f);
-                String l1 = name + " · " + w.loc.t("rune.success");
-                String l2 = w.loc.f("rune.power", bonus) + " · " + w.loc.f("rune.accuracy", accPct) + " · " + w.loc.f("rune.speed", spdPct);
-                boxTextCentered(batch, fonts.body, l1, W * 0.5f, 134f, tmp.set(1f, 0.86f, 0.55f, a));
-                boxTextCentered(batch, fonts.small, l2, W * 0.5f, 112f, tmp.set(0.96f, 0.92f, 0.84f, a));
-            } else {
-                String l1 = name + " · " + w.loc.t("rune.fail");
-                String l2 = w.loc.f("rune.accuracy", accPct) + " · " + w.loc.f("rune.speed", spdPct) + " · " + w.loc.t("rune.fail.sub");
-                boxTextCentered(batch, fonts.small, l1, W * 0.5f, 128f, tmp.set(1f, 0.62f, 0.55f, a));
-                boxTextCentered(batch, fonts.small, l2, W * 0.5f, 110f, tmp.set(0.86f, 0.78f, 0.8f, a));
-            }
+            drawRuneReadout(batch, w.loc, w.data, w.lastRune, w.lastRuneId, Math.min(1f, w.lastRuneTimer / 0.45f));
         }
         // short toast (not enough mana, respawn); hidden while a rune is active
         boolean hasToast = w.toastTimer > 0f && w.toastText != null && !w.toastText.isEmpty() && w.runeDrawing == null;
@@ -445,6 +493,25 @@ public final class Hud {
                 && !hasToast && !hasTicker) {
             float a = Math.min(1f, w.announceTimer / 0.45f) * Math.min(1f, (1.8f - w.announceTimer) / 0.12f + 0.2f);
             boxTextCentered(batch, fonts.small, w.loc.t(w.announceKey), W * 0.5f, 72f, tmp.set(0.96f, 0.9f, 0.82f, a * 0.95f));
+        }
+    }
+
+    /** Rune verdict after a trace: name + success/fail, power/accuracy/speed (also shown in the training hall). */
+    public void drawRuneReadout(SpriteBatch batch, Loc loc, GameData data, RuneMatcher.Result r, String runeId, float a) {
+        String name = loc.t(data.rune(runeId).nameKey);
+        int accPct = Math.round(r.accuracy * 100f);
+        int spdPct = Math.round(r.speed * 100f);
+        if (r.success) {
+            int bonus = Math.round((r.power - 1f) * 100f);
+            String l1 = name + " · " + loc.t("rune.success");
+            String l2 = loc.f("rune.power", bonus) + " · " + loc.f("rune.accuracy", accPct) + " · " + loc.f("rune.speed", spdPct);
+            boxTextCentered(batch, fonts.body, l1, W * 0.5f, 134f, tmp.set(1f, 0.86f, 0.55f, a));
+            boxTextCentered(batch, fonts.small, l2, W * 0.5f, 112f, tmp.set(0.96f, 0.92f, 0.84f, a));
+        } else {
+            String l1 = name + " · " + loc.t("rune.fail");
+            String l2 = loc.f("rune.accuracy", accPct) + " · " + loc.f("rune.speed", spdPct) + " · " + loc.t("rune.fail.sub");
+            boxTextCentered(batch, fonts.small, l1, W * 0.5f, 128f, tmp.set(1f, 0.62f, 0.55f, a));
+            boxTextCentered(batch, fonts.small, l2, W * 0.5f, 110f, tmp.set(0.86f, 0.78f, 0.8f, a));
         }
     }
 
@@ -547,7 +614,7 @@ public final class Hud {
     }
 
     /** Centered text with a dark pixel backdrop. */
-    private void boxTextCentered(SpriteBatch batch, BitmapFont font, String s, float cx, float topY, Color color) {
+    public void boxTextCentered(SpriteBatch batch, BitmapFont font, String s, float cx, float topY, Color color) {
         if (s == null || s.isEmpty()) return;
         float cr = color.r;
         float cg = color.g;

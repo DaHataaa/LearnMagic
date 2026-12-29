@@ -149,10 +149,16 @@ class TownMechanicsTest {
         for (String lang : new String[]{"ru", "en"}) {
             com.badlogic.gdx.utils.JsonValue root = readJson("/i18n/" + lang + ".json");
             String[] fixed = {
-                    "act.read", "act.train", "dlg.merchant.buy.t", "dlg.trainer.practice.t",
+                    "act.read", "dlg.merchant.buy.t", "dlg.trainer.hall.t", "dlg.trainer.hall.1", "dlg.trainer.hall.2",
+                    "dlg.trainer.hall.3", "int.train.line2", "act.pet", "act.take", "act.stoke", "act.spin", "act.hit",
+                    "prop.cat.name", "prop.cat.notice", "prop.barrel.name", "prop.barrel.notice", "prop.barrel.taken",
+                    "prop.quench.name", "prop.quench.notice", "prop.coalpit.name", "prop.coalpit.notice",
+                    "prop.grindstone.name", "prop.grindstone.notice", "prop.globe.name", "prop.globe.notice",
+                    "prop.scrollrack.name", "prop.scrollrack.notice", "prop.board.name", "prop.board.notice",
+                    "prop.hearth.name", "prop.hearth.notice", "prop.target.name", "prop.target.notice",
+                    "prop.rack.name", "prop.rack.notice", "prop.sandbag.name", "prop.sandbag.notice",
                     "shop.title", "shop.buy", "shop.owned", "shop.hint", "shop.noOrbs", "shop.limit", "shop.full",
                     "shop.bought", "shop.left", "shop.hint.orbs", "shop.tab.goods", "shop.tab.gear",
-                    "train.title", "train.end", "train.mana", "train.stats",
                     "book.title", "book.close", "book.hint", "book.page", "book.read",
                     "prop.cabinet.notice2", "dlg.journal.knowledge", "dlg.journal.knowledge.none", "dlg.journal.knowledge.count",
                     "book.dark.title", "book.dark.body", "act.altar", "ritual.title"
@@ -164,7 +170,6 @@ class TownMechanicsTest {
             // placeholders referenced by code
             assertTrue(root.get("shop.bought").asString().contains("{0}"));
             assertTrue(root.get("shop.left").asString().contains("{0}"));
-            assertTrue(root.get("train.stats").asString().contains("{2}"));
             assertTrue(root.get("prop.cabinet.notice2").asString().contains("{4}"));
             assertTrue(root.get("dlg.journal.knowledge.count").asString().contains("{1}"));
         }

@@ -2031,6 +2031,221 @@ def build_school_halls():
     hall_banner("hall_banner_weapon.png", "#8a4026", "#6a2c1a", "#b85832", "#ffd27a", "weapon")
     hall_banner("hall_banner_rune.png", "#4c3f7a", "#3a2f60", "#6a5aa0", "#e2b45a", "rune")
 
+
+# ===========================================================================
+# ROOM-SPECIFIC VARIETY (1.5.1): herbs & sign, grindstone & ingots, chandelier &
+# map, arms plaque, trophies shelf, hanging sandbag — some of them interactive
+# ===========================================================================
+def build_extra2():
+    # hanging herb bundles 28x34 (shop ceiling): rope, greenery, dried flowers, garlic
+    w, h = 28, 34
+    im = new(w, h)
+    d = ImageDraw.Draw(im)
+    for (sx, bx) in ((5, 6), (14, 14), (22, 21)):
+        d.line([(sx, 0), (bx, 7)], fill=hx(OUTL))
+        d.line([(sx, 1), (bx, 7)], fill=hx("#8a6a44"))
+    # green bundle
+    d.polygon([(1, 8), (11, 8), (9, 22), (6, 26), (3, 22)], fill=hx(OUTL))
+    d.polygon([(2, 9), (10, 9), (8, 21), (6, 24), (4, 21)], fill=hx("#4f7d58"))
+    for lx, ly in ((4, 11), (7, 12), (5, 16), (8, 17), (4, 19)):
+        d.line([(lx, ly), (lx + 1, ly + 4)], fill=hx("#356046"))
+    d.point((3, 10), fill=hx("#7ab88a"))
+    d.point((7, 10), fill=hx("#6aa878"))
+    d.rectangle([2, 10, 10, 11], fill=hx("#c9963f"))
+    # dried flowers bundle
+    d.polygon([(10, 9), (19, 9), (18, 23), (14, 28), (11, 23)], fill=hx(OUTL))
+    d.polygon([(11, 10), (18, 10), (17, 22), (14, 26), (12, 22)], fill=hx("#8a7a4a"))
+    for (fx, fy, cc) in ((13, 12, "#e2b45a"), (16, 14, "#d98a4a"), (13, 17, "#c9963f"), (16, 20, "#e2b45a"), (14, 23, "#d98a4a")):
+        d.ellipse([fx - 1, fy - 1, fx + 1, fy + 1], fill=hx(OUTL))
+        d.point((fx, fy), fill=hx(cc))
+    d.rectangle([11, 10, 18, 11], fill=hx("#b8503a"))
+    # garlic braid
+    d.polygon([(18, 9), (26, 9), (27, 19), (24, 23), (19, 19)], fill=hx(OUTL))
+    d.polygon([(19, 10), (25, 10), (26, 18), (24, 21), (20, 18)], fill=hx("#e9dcc0"))
+    for (gx, gy) in ((21, 13), (24, 15), (22, 18), (25, 12)):
+        d.line([(gx, gy), (gx, gy + 2)], fill=hx("#b8a888"))
+    d.point((21, 12), fill=hx("#fff6e0"))
+    d.line([(19, 11), (26, 11)], fill=hx("#8a6a44"))
+    save(im, "shop_herbs.png")
+
+    # painted shop sign 34x24 (wall): board, apple, coin
+    w, h = 34, 24
+    im = new(w, h)
+    d = ImageDraw.Draw(im)
+    d.rectangle([0, 2, 33, 23], fill=hx(OUTL))
+    d.rectangle([2, 4, 31, 21], fill=hx("#7d5538"))
+    d.line([(3, 5), (30, 5)], fill=hx("#a67a4c"))
+    d.line([(3, 20), (30, 20)], fill=hx("#5a3a26"))
+    d.line([(16, 0), (16, 3)], fill=hx(OUTL))
+    d.ellipse([5, 7, 15, 18], fill=hx(OUTL))
+    d.ellipse([6, 8, 14, 17], fill=hx("#c8403a"))
+    d.line([(7, 9), (9, 9)], fill=hx("#f08a6a"))
+    d.line([(10, 5), (11, 8)], fill=hx("#5e3f2a"))
+    d.line([(11, 5), (12, 8)], fill=hx("#4f7d58"))
+    d.ellipse([18, 7, 28, 18], fill=hx(OUTL))
+    d.ellipse([19, 8, 27, 17], fill=hx("#e2b45a"))
+    d.ellipse([21, 10, 25, 15], outline=hx("#a67a2c"))
+    d.point((23, 12), fill=hx("#fff3c9"))
+    save(im, "shop_sign.png")
+
+    # grindstone on a wooden frame 28x26 (forge)
+    w, h = 28, 26
+    im = new(w, h)
+    d = ImageDraw.Draw(im)
+    # frame legs + trough
+    d.rectangle([2, 12, 5, 25], fill=hx(OUTL))
+    d.rectangle([22, 12, 25, 25], fill=hx(OUTL))
+    d.rectangle([3, 13, 4, 24], fill=hx("#6a4630"))
+    d.rectangle([23, 13, 24, 24], fill=hx("#6a4630"))
+    d.rectangle([0, 22, 27, 25], fill=hx(OUTL))
+    d.rectangle([2, 23, 25, 24], fill=hx("#3a5568"))
+    d.line([(4, 23), (10, 23)], fill=hx("#7aa8c2"))
+    # wheel
+    d.ellipse([3, 3, 23, 23], fill=hx(OUTL))
+    d.ellipse([5, 5, 21, 21], fill=hx("#8a8698"))
+    d.ellipse([8, 8, 18, 18], fill=hx("#b0acbc"))
+    d.ellipse([12, 12, 14, 14], fill=hx("#3a3540"))
+    d.arc([6, 6, 20, 20], 200, 290, fill=hx("#d8d4e2"))
+    d.line([(13, 13), (16, 1)], fill=hx(OUTL), width=3)
+    d.line([(13, 13), (16, 2)], fill=hx("#9a6d45"))
+    d.ellipse([14, 1, 19, 5], fill=hx(OUTL))
+    d.ellipse([15, 2, 18, 4], fill=hx("#c29362"))
+    save(im, "forge_grindstone.png")
+
+    # stack of ingots with tongs 24x16 (forge floor)
+    w, h = 24, 16
+    im = new(w, h)
+    d = ImageDraw.Draw(im)
+    def ingot(x0, y0, x1, y1, cc):
+        d.rectangle([x0, y0, x1, y1], fill=hx(OUTL))
+        d.rectangle([x0 + 1, y0 + 1, x1 - 1, y1 - 1], fill=hx(cc))
+        d.line([(x0 + 2, y0 + 2), (x1 - 3, y0 + 2)], fill=hx("#fff3c9"))
+    ingot(1, 9, 11, 14, "#c98a3f")
+    ingot(11, 9, 21, 14, "#b8763a")
+    ingot(5, 4, 15, 9, "#e2b45a")
+    ingot(16, 4, 22, 8, "#d9a44a")
+    d.line([(18, 14), (23, 2)], fill=hx(OUTL), width=2)
+    d.line([(19, 13), (23, 3)], fill=hx("#6a6a7a"))
+    d.ellipse([21, 0, 23, 3], fill=hx(OUTL))
+    save(im, "forge_ingots.png")
+
+    # hanging candle chandelier 36x30 (library ceiling)
+    w, h = 36, 30
+    im = new(w, h)
+    d = ImageDraw.Draw(im)
+    d.line([(18, 0), (18, 9)], fill=hx(OUTL), width=2)
+    d.line([(18, 1), (18, 9)], fill=hx("#9a7a4a"))
+    # ring bar
+    d.rectangle([3, 9, 32, 11], fill=hx(OUTL))
+    d.rectangle([4, 10, 31, 10], fill=hx("#c9963f"))
+    d.line([(8, 11), (11, 16)], fill=hx(OUTL))
+    d.line([(27, 11), (24, 16)], fill=hx(OUTL))
+    d.line([(18, 11), (18, 16)], fill=hx(OUTL))
+    # candles
+    for cx in (6, 13, 22, 29):
+        d.rectangle([cx - 1, 3, cx + 1, 9], fill=hx(OUTL))
+        d.rectangle([cx, 4, cx, 8], fill=hx("#e9dcc0"))
+        d.point((cx, 2), fill=hx("#ffd27a"))
+        d.point((cx, 1), fill=hx("#fff0b8"))
+        # wax dish under each candle sits on the bar
+    d.ellipse([10, 14, 26, 22], fill=hx(OUTL))
+    d.ellipse([11, 15, 25, 21], fill=hx("#e2b45a"))
+    d.ellipse([13, 16, 23, 20], fill=hx("#fff3c9"))
+    d.point((18, 18), fill=hx("#c9963f"))
+    save(im, "lib_chandelier.png")
+
+    # framed parchment map 36x28 (library / school wall)
+    w, h = 36, 28
+    im = new(w, h)
+    d = ImageDraw.Draw(im)
+    d.rectangle([0, 0, 35, 27], fill=hx(OUTL))
+    d.rectangle([1, 1, 34, 26], fill=hx("#6e4a2e"))
+    d.line([(2, 2), (33, 2)], fill=hx("#a67a44"))
+    d.rectangle([3, 3, 32, 24], fill=hx("#d9c79a"))
+    # sea + coast + roads
+    d.polygon([(3, 16), (10, 14), (16, 18), (22, 17), (24, 23), (3, 23)], fill=hx("#7ea8b8"))
+    d.line([(10, 14), (14, 9), (20, 10), (26, 6), (31, 9)], fill=hx("#8a6a44"))
+    d.line([(14, 9), (15, 15), (22, 17)], fill=hx("#b8503a"))
+    d.point((13, 8), fill=hx("#8c3a3c"))
+    d.point((24, 7), fill=hx("#8c3a3c"))
+    d.point((8, 18), fill=hx("#e9dcc0"))
+    d.line([(27, 20), (27, 14)], fill=hx("#6e4a2e"))
+    d.line([(27, 20), (31, 18)], fill=hx("#6e4a2e"))
+    d.point((27, 20), fill=hx("#8c3a3c"))
+    save(im, "lib_map.png")
+
+    # wall plaque with crossed staves and a shield 30x26 (school)
+    w, h = 30, 26
+    im = new(w, h)
+    d = ImageDraw.Draw(im)
+    d.rectangle([1, 2, 28, 23], fill=hx(OUTL))
+    d.rectangle([2, 3, 27, 22], fill=hx("#6e4a2e"))
+    d.line([(3, 4), (26, 4)], fill=hx("#a67a44"))
+    d.line([(4, 6), (24, 20)], fill=hx(OUTL), width=5)
+    d.line([(25, 6), (5, 20)], fill=hx(OUTL), width=5)
+    d.line([(4, 6), (24, 20)], fill=hx("#a2784c"), width=3)
+    d.line([(25, 6), (5, 20)], fill=hx("#8a6544"), width=3)
+    d.ellipse([3, 4, 7, 8], fill=hx("#9fc8e0"))
+    d.ellipse([23, 4, 27, 8], fill=hx("#ffd27a"))
+    d.polygon([(15, 8), (21, 10), (21, 16), (15, 22), (9, 16), (9, 10)], fill=hx(OUTL))
+    d.polygon([(15, 9), (20, 11), (20, 16), (15, 20), (10, 16), (10, 11)], fill=hx("#3c4f7a"))
+    d.line([(15, 11), (15, 18)], fill=hx("#e2b45a"))
+    d.line([(12, 14), (18, 14)], fill=hx("#e2b45a"))
+    save(im, "school_arms.png")
+
+    # trophy shelf 38x24 (training hall wall): cup, shield, medal
+    w, h = 38, 24
+    im = new(w, h)
+    d = ImageDraw.Draw(im)
+    d.rectangle([1, 18, 36, 21], fill=hx(OUTL))
+    d.rectangle([2, 19, 35, 20], fill=hx("#9a6d45"))
+    d.line([(2, 19), (35, 19)], fill=hx("#c29362"))
+    # cup
+    d.rectangle([6, 4, 14, 10], fill=hx(OUTL))
+    d.rectangle([7, 5, 13, 9], fill=hx("#e2b45a"))
+    d.line([(8, 6), (10, 6)], fill=hx("#fff3c9"))
+    d.rectangle([4, 6, 6, 9], fill=hx(OUTL))
+    d.rectangle([14, 6, 16, 9], fill=hx(OUTL))
+    d.point((5, 7), fill=hx("#e2b45a"))
+    d.point((15, 7), fill=hx("#e2b45a"))
+    d.rectangle([9, 10, 11, 14], fill=hx(OUTL))
+    d.rectangle([6, 14, 14, 17], fill=hx(OUTL))
+    d.rectangle([7, 15, 13, 16], fill=hx("#a67a2c"))
+    # shield
+    d.polygon([(19, 5), (28, 7), (28, 13), (23, 18), (19, 13)], fill=hx(OUTL))
+    d.polygon([(20, 6), (27, 8), (27, 13), (23, 16), (20, 13)], fill=hx("#8c3a3c"))
+    d.line([(23, 8), (23, 15)], fill=hx("#e2b45a"))
+    d.line([(21, 10), (26, 10)], fill=hx("#e2b45a"))
+    # medal
+    d.line([(31, 4), (31, 9)], fill=hx("#5a3f6a"))
+    d.line([(33, 4), (33, 9)], fill=hx("#5a3f6a"))
+    d.ellipse([30, 9, 34, 13], fill=hx(OUTL))
+    d.ellipse([31, 10, 33, 12], fill=hx("#e2b45a"))
+    save(im, "train_trophies.png")
+
+    # hanging sandbag 18x38 (training hall): rope, sack with straps, patch
+    w, h = 18, 38
+    im = new(w, h)
+    d = ImageDraw.Draw(im)
+    d.line([(8, 0), (8, 9)], fill=hx(OUTL), width=2)
+    d.line([(8, 1), (8, 8)], fill=hx("#8a6a44"))
+    d.ellipse([6, 7, 11, 11], fill=hx(OUTL))
+    d.rectangle([2, 10, 15, 36], fill=hx(OUTL))
+    d.polygon([(3, 12), (14, 12), (15, 16), (15, 33), (13, 35), (4, 35), (2, 33), (2, 16)], fill=hx("#8a6a46"))
+    d.line([(3, 13), (3, 33)], fill=hx("#a8865a"))
+    d.line([(5, 14), (5, 34)], fill=hx("#6a4e32"))
+    d.line([(11, 14), (11, 34)], fill=hx("#6a4e32"))
+    for y in (14, 21, 30):
+        d.line([(2, y), (15, y)], fill=hx(OUTL))
+        d.line([(2, y + 1), (15, y + 1)], fill=hx("#3a3540"))
+    d.rectangle([6, 23, 10, 28], fill=hx(OUTL))
+    d.rectangle([7, 24, 9, 27], fill=hx("#c2a25e"))
+    d.line([(7, 25), (9, 25)], fill=hx("#8a6e3a"))
+    d.point((13, 17), fill=hx("#c2a25e"))
+    d.point((13, 33), fill=hx("#c2a25e"))
+    save(im, "train_sandbag.png")
+
+
 def main():
     for th in ("shop", "forge", "library", "school", "training"):
         build_tiles(th)
@@ -2053,6 +2268,7 @@ def main():
     build_training()
     build_npcs()
     build_extra()
+    build_extra2()
     build_preview()
     print("interior art generated in", OUT)
 

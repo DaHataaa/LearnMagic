@@ -253,17 +253,21 @@ public final class WorldRenderer {
         for (int i = 0; i < world.waves.size; i++) {
             SandboxWorld.Wave w = world.waves.get(i);
             if (w.delay > 0f) continue;
-            float r = Math.min(w.maxRadius, w.speed * w.age);
-            float t = Math.min(1f, w.age * w.speed / w.maxRadius);
-            float a = 1f - 0.72f * t;
-            // wide soft band, crisp outer edge, hot inner line
-            Draw.pixelCircle(batch, art.white, w.x, w.y, r, 7, tmp.set(w.cr, w.cg, w.cb, 0.16f * a));
-            Draw.pixelCircle(batch, art.white, w.x, w.y, r - 2f, 4, tmp.set(w.cr, w.cg, w.cb, 0.34f * a));
-            Draw.pixelCircle(batch, art.white, w.x, w.y, r - 5f, 2, tmp.set(Math.min(1f, w.cr + 0.2f), Math.min(1f, w.cg + 0.18f),
-                    Math.min(1f, w.cb + 0.2f), 0.6f * a));
-            Draw.pixelCircle(batch, art.white, w.x, w.y, r - 8f, 1, tmp.set(1f, 0.95f, 0.84f, 0.5f * a));
+            drawWaveRing(batch, w.x, w.y, Math.min(w.maxRadius, w.speed * w.age),
+                    Math.min(1f, w.age * w.speed / w.maxRadius), w.cr, w.cg, w.cb);
         }
         batch.setColor(Color.WHITE);
+    }
+
+    /** One glowing ultimate-wave ring of radius {@code r} fading over {@code t} (0..1), additive pass. */
+    public void drawWaveRing(SpriteBatch batch, float x, float y, float r, float t, float cr, float cg, float cb) {
+        float a = 1f - 0.72f * t;
+        // wide soft band, crisp outer edge, hot inner line
+        Draw.pixelCircle(batch, art.white, x, y, r, 7, tmp.set(cr, cg, cb, 0.16f * a));
+        Draw.pixelCircle(batch, art.white, x, y, r - 2f, 4, tmp.set(cr, cg, cb, 0.34f * a));
+        Draw.pixelCircle(batch, art.white, x, y, r - 5f, 2, tmp.set(Math.min(1f, cr + 0.2f), Math.min(1f, cg + 0.18f),
+                Math.min(1f, cb + 0.2f), 0.6f * a));
+        Draw.pixelCircle(batch, art.white, x, y, r - 8f, 1, tmp.set(1f, 0.95f, 0.84f, 0.5f * a));
     }
 
     private Item obtain() {
@@ -553,7 +557,7 @@ public final class WorldRenderer {
     // Combat rune overlay
     // =========================================================================
 
-    private void drawRuneGlow(SpriteBatch batch, RuneDrawing rd) {
+    public void drawRuneGlow(SpriteBatch batch, RuneDrawing rd) {
         float[][] glyph = rd.rune.glyph;
         float pulse = 0.5f + 0.5f * MathUtils.sin(rd.elapsed * 6f);
         float size = rd.size;
@@ -587,7 +591,7 @@ public final class WorldRenderer {
         batch.draw(art.glow, sx - beacon * 0.5f, sy - beacon * 0.5f, beacon, beacon);
     }
 
-    private void drawRuneOverlay(SpriteBatch batch, RuneDrawing rd) {
+    public void drawRuneOverlay(SpriteBatch batch, RuneDrawing rd) {
         float[][] glyph = rd.rune.glyph;
         float pulse = 0.5f + 0.5f * MathUtils.sin(rd.elapsed * 7f);
         float size = rd.size;
@@ -710,7 +714,7 @@ public final class WorldRenderer {
     }
 
     /** Point at arc-length fraction {@code t} (0..1) along a normalized polyline. */
-    private static float[] pointOnPolyline(float[][] path, float t) {
+    public static float[] pointOnPolyline(float[][] path, float t) {
         if (path == null || path.length == 0) return new float[]{0.5f, 0.5f};
         if (path.length == 1) return new float[]{path[0][0], path[0][1]};
         float total = 0f;
@@ -740,19 +744,13 @@ public final class WorldRenderer {
 
     private void drawReticle(SpriteBatch batch, SandboxWorld world, float time) {
         if (world.aimX < 0 || world.aimX > Arena.WIDTH || world.aimY < 0 || world.aimY > Arena.HEIGHT) return;
-        int x = Math.round(world.aimX);
-        int y = Math.round(world.aimY);
-
         if (world.runeDrawing != null) {
-            // crisp pointer dot while tracing (symmetric 3x3 core inside a 5x5 dark outline)
-            Draw.rect(batch, art.white, x - 2, y - 2, 5f, 5f, tmp.set(0.04f, 0.03f, 0.055f, 0.8f));
-            Draw.rect(batch, art.white, x - 1, y - 1, 3f, 3f, tmp.set(1f, 0.94f, 0.76f, 1f));
+            drawAimReticle(batch, world.aimX, world.aimY, null, false, 0f, true);
             return;
         }
 
         Player p = world.player;
         Color c = new Color(1f, 0.72f, 0.38f, 1f);
-        Color outline = new Color(0.045f, 0.033f, 0.06f, 0.86f);
         boolean charging = false;
         float chargeProgress = 0f;
         if (world.dead) {
@@ -760,7 +758,6 @@ public final class WorldRenderer {
         } else if (p.charging) {
             charging = true;
             c.set(1f, 0.9f, 0.62f, 1f);
-            SpellDef chargeSpell = world.data.spell(p.spells.get(p.chargingSpell));
             chargeProgress = Math.min(1f, p.chargeElapsed / Math.max(0.05f, p.chargeFull));
         } else {
             SpellDef sp = world.activeSpellDef();
@@ -785,31 +782,25 @@ public final class WorldRenderer {
                     radius = sp.quick.radius;
                     maxRange = sp.quick.range;
                 }
-                float ox = p.pos.x;
-                float oy = p.pos.y + 7f;
-                float dx = world.aimX - ox;
-                float dy = world.aimY - oy;
-                float len = (float) Math.sqrt(dx * dx + dy * dy);
-                float tx = ox;
-                float ty = oy;
-                if (len > 0.5f) {
-                    float cl = Math.min(len, maxRange);
-                    tx = ox + dx / len * cl;
-                    ty = oy + dy / len * cl;
-                }
-                int txi = Math.round(tx);
-                int tyi = Math.round(ty);
-                float rr = Math.round(radius);
-                float a = chargingThis ? (0.10f + 0.10f * pr) : 0.065f;
-                Draw.filledCircle(batch, art.white, txi, tyi, rr, new Color(c.r, c.g, c.b, a));
-                Draw.pixelCircle(batch, art.white, txi, tyi, rr, 2, new Color(0.045f, 0.033f, 0.06f, 0.55f));
-                Draw.pixelCircle(batch, art.white, txi, tyi, rr, 1, new Color(c.r, c.g, c.b, 0.88f));
-                if (chargingThis) {
-                    Draw.pixelCircle(batch, art.white, txi, tyi, Math.max(4f, rr * pr), 1, new Color(1f, 0.92f, 0.72f, 0.65f));
-                }
+                drawBlastPreview(batch, p.pos.x, p.pos.y + 7f, world.aimX, world.aimY, radius, maxRange, pr, chargingThis, c);
             }
         }
+        drawAimReticle(batch, world.aimX, world.aimY, c, charging, chargeProgress, false);
+        batch.setColor(Color.WHITE);
+    }
 
+    /** Aim crosshair (4 ticks around the pointer) or a small crisp dot while tracing a rune. */
+    public void drawAimReticle(SpriteBatch batch, float aimX, float aimY, Color c, boolean charging, float chargeProgress, boolean tracing) {
+        int x = Math.round(aimX);
+        int y = Math.round(aimY);
+        if (tracing) {
+            // crisp pointer dot while tracing (symmetric 3x3 core inside a 5x5 dark outline)
+            Draw.rect(batch, art.white, x - 2, y - 2, 5f, 5f, tmp.set(0.04f, 0.03f, 0.055f, 0.8f));
+            Draw.rect(batch, art.white, x - 1, y - 1, 3f, 3f, tmp.set(1f, 0.94f, 0.76f, 1f));
+            batch.setColor(Color.WHITE);
+            return;
+        }
+        Color outline = new Color(0.045f, 0.033f, 0.06f, 0.86f);
         // symmetric pixel crosshair: 4 ticks at equal distance from the centre pixel
         int len = 4;
         int d = 5 + (charging ? 1 + Math.round(chargeProgress * 2f) : 0);
@@ -825,6 +816,32 @@ public final class WorldRenderer {
         Draw.rect(batch, art.white, x, y - d - len, 1f, len, c);
         Draw.rect(batch, art.white, x, y + d + 1, 1f, len, c);
         Draw.rect(batch, art.white, x, y, 1f, 1f, c);
+        batch.setColor(Color.WHITE);
+    }
+
+    /** Blast-spell landing preview: a soft disc + ring where the blast would land (clamped to the spell range). */
+    public void drawBlastPreview(SpriteBatch batch, float ox, float oy, float aimX, float aimY, float radius, float maxRange,
+                                 float pr, boolean chargingThis, Color c) {
+        float dx = aimX - ox;
+        float dy = aimY - oy;
+        float len = (float) Math.sqrt(dx * dx + dy * dy);
+        float tx = ox;
+        float ty = oy;
+        if (len > 0.5f) {
+            float cl = Math.min(len, maxRange);
+            tx = ox + dx / len * cl;
+            ty = oy + dy / len * cl;
+        }
+        int txi = Math.round(tx);
+        int tyi = Math.round(ty);
+        float rr = Math.round(radius);
+        float a = chargingThis ? (0.10f + 0.10f * pr) : 0.065f;
+        Draw.filledCircle(batch, art.white, txi, tyi, rr, new Color(c.r, c.g, c.b, a));
+        Draw.pixelCircle(batch, art.white, txi, tyi, rr, 2, new Color(0.045f, 0.033f, 0.06f, 0.55f));
+        Draw.pixelCircle(batch, art.white, txi, tyi, rr, 1, new Color(c.r, c.g, c.b, 0.88f));
+        if (chargingThis) {
+            Draw.pixelCircle(batch, art.white, txi, tyi, Math.max(4f, rr * pr), 1, new Color(1f, 0.92f, 0.72f, 0.65f));
+        }
         batch.setColor(Color.WHITE);
     }
 }

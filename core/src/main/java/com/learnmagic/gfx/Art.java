@@ -96,6 +96,8 @@ public final class Art implements Disposable {
             "train_mat",
             "plant", "stool", "crate_small", "barrel", "sack", "chest", "broom", "coat_rack",
             "painting_a", "painting_b", "painting_c", "clock",
+            "shop_herbs", "shop_sign", "forge_grindstone", "forge_ingots", "lib_chandelier", "lib_map",
+            "school_arms", "train_trophies", "train_sandbag",
             "npc_librarian", "npc_trainer", "npc_dark"
     };
     private static final String[] INTERIOR_THEMES = {"shop", "forge", "library", "school", "training"};
