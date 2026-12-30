@@ -316,7 +316,7 @@ public final class Hud {
 
     /** The shared orb tray of the game (in-game sprites in a row, counts under them, HUD style). */
     private void drawOrbPanel(SpriteBatch batch, RunState run, String selectedElementId, float time) {
-        OrbTray.draw(batch, art, fonts, null, data, run, selectedElementId, W - 8f, H - 8f, time, false, false);
+        OrbTray.draw(batch, art, fonts, data, run, selectedElementId, W - 8f, H - 8f, time);
         batch.setColor(Color.WHITE);
     }
 

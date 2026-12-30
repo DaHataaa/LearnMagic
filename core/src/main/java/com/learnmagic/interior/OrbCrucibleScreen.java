@@ -384,9 +384,14 @@ public final class OrbCrucibleScreen extends ScreenAdapter {
         batch.draw(game.art.vignette, cx - viewWidth * 0.5f, 0f, viewWidth, VIEW_H);
         batch.setColor(Color.WHITE);
 
-        float trayLeft = x0 + cw - 4f - OrbTray.width(game.fonts, game.loc, game.data, game.run, true, true);
-        ctext(batch, game.fonts.title, game.loc.t("crucible.title"), (BACK_X + BACK_W + trayLeft) * 0.5f, 336f, tmp.set(1f, 0.86f, 0.56f, 1f), true);
-        drawOrbSummary(batch, x0 + cw - 4f, 350f);
+        String title = game.loc.t("crucible.title");
+        layout.setText(game.fonts.title, title);
+        float trayLeft = viewWidth - 8f - OrbTray.width(game.data, game.run);
+        float titleCx = cx();
+        if (titleCx + layout.width * 0.5f > trayLeft - 8f) titleCx = trayLeft - 8f - layout.width * 0.5f;
+        if (titleCx - layout.width * 0.5f < BACK_X + BACK_W + 6f) titleCx = BACK_X + BACK_W + 6f + layout.width * 0.5f;
+        ctext(batch, game.fonts.title, title, titleCx, 336f, tmp.set(1f, 0.86f, 0.56f, 1f), true);
+        drawOrbSummary(batch);
 
         // rows panel
         float panelTop = ROW0_TOP + 4f, panelBottom = ROW1_TOP - ROW_H - 4f;
@@ -417,9 +422,9 @@ public final class OrbCrucibleScreen extends ScreenAdapter {
         batch.end();
     }
 
-    /** Orb tray of the crucible: the same tray as the HUD / hero window, with captions, in the top-right corner. */
-    private void drawOrbSummary(SpriteBatch batch, float rightX, float topY) {
-        OrbTray.draw(batch, game.art, game.fonts, game.loc, game.data, game.run, game.run.elementId, rightX, topY, wallTime, true, true);
+    /** Orb tray in the top-right corner of the window: exactly the HUD tray of the battle scenes. */
+    private void drawOrbSummary(SpriteBatch batch) {
+        OrbTray.draw(batch, game.art, game.fonts, game.loc, game.data, game.run, game.run.elementId, viewWidth - 8f, 352f, wallTime, mouseX, mouseY);
     }
 
 

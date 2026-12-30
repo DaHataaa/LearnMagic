@@ -865,5 +865,11 @@
   "hero.enchTitle": "Enchantments",
   "hero.enchNone": "No armour yet — put a piece on.",
   "hero.slotHoverHint": "Click to pick the slot and change it.",
-  "hero.slotHoverHintEmpty": "Click to pick the slot and put a spell or rune in."
+  "hero.slotHoverHintEmpty": "Click to pick the slot and put a spell or rune in.",
+  "hero.emptySlot": "Empty",
+  "hero.hint.openList": "Click to open the list and pick.",
+  "hero.hint.emptyGear": "Click to pick a piece from the bag or taken off.",
+  "hero.hint.unequip": "Click to take it off into the bag.",
+  "hero.hint.activeWeapon": "Already wielded — pick another weapon in the list.",
+  "hero.slotPickedHint": "Slot picked — the list of what you know opens in this panel."
 }

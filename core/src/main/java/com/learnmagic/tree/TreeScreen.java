@@ -77,7 +77,9 @@ public final class TreeScreen extends ScreenAdapter {
     public static final int DESK_NONE = 0, DESK_WEAPON = 1, DESK_RUNES = 2;
     private static final int TABS = 4;
 
-    private static final float PANEL_W = 204f, PANEL_Y = 12f, PANEL_H = 336f;
+    private static final float PANEL_W = 208f, PANEL_Y = 12f, PANEL_H = 340f;
+    /** Panel header: the orb tray sits in the top-right corner (as in the HUD), title and divider below it. */
+    private static final float PANEL_TITLE_Y = 302f, PANEL_DIV_Y = 278f, PANEL_HEAD_Y = 262f;
     private static final float BACK_X = 8f, BACK_Y = 326f, BACK_W = 68f, BACK_H = 24f;
     private static final float TAB_Y = 326f, TAB_H = 24f, TAB_MAX_W = 86f, TAB_GAP = 2f;
     private static final float NODE_R = 15f, ROOT_R = 19f, ROOT_Y = 25f, TIER_STEP = 60f;
@@ -87,7 +89,7 @@ public final class TreeScreen extends ScreenAdapter {
     /** Seal states shown in the belt and the panel: locked, can be cognized, cognized, in a battle slot. */
     private static final int SEAL_ST_LOCKED = 0, SEAL_ST_AVAIL = 1, SEAL_ST_KNOWN = 2, SEAL_ST_INSLOT = 3;
     private static final float BTN_Y = 16f, BTN_H = 26f;
-    private static final float SIGIL_LIST_TOP = 182f, SIGIL_ROW_STEP = 30f, SIGIL_ROW_H = 28f;
+    private static final float SIGIL_LIST_TOP = 211f, SIGIL_ROW_STEP = 30f, SIGIL_ROW_H = 28f;
     private static final float COG_Y = 184f, COG_SIZE = 132f;
 
     private static final int COG_READY = 0, COG_DRAWING = 1, COG_RESULT = 2;
@@ -403,7 +405,7 @@ public final class TreeScreen extends ScreenAdapter {
         return tabX0() + i * (tabW() + TAB_GAP);
     }
 
-    // ---- summary tab layout: left stats + HP/MP, centre battle slots + weapon + bag, right hero + armour ----
+    // ---- summary tab layout: centre block (weapon, battle slots, 4x3 bag) + big hero showcase with armour slots ----
 
     private float sumTop() {
         return 314f;
@@ -413,113 +415,153 @@ public final class TreeScreen extends ScreenAdapter {
         return treeRight() - treeLeft();
     }
 
-    private float colAW() {
-        return Math.max(92f, Math.min(114f, Math.round(mainW() * 0.26f)));
+    private boolean compact() {
+        return mainW() < 380f;
     }
 
-    private float colCW() {
-        return Math.max(100f, Math.round(mainW() * 0.30f));
+    private float sumGap() {
+        return compact() ? 4f : 5f;
     }
 
-    private float colAX() {
+    // --- centre column: big weapon cell on top, four battle slots in a row, 4x3 bag under them ---
+    private float bagCellSize() {
+        return compact() ? 36f : 42f;
+    }
+
+    private float slotCellSize() {
+        return bagCellSize();
+    }
+
+    private float centreX() {
         return treeLeft();
     }
 
-    private float colBX() {
-        return colAX() + colAW() + 8f;
+    private float gridW() {
+        return bagCellSize() * 4f + sumGap() * 3f;
     }
 
-    private float colCX() {
-        return treeRight() - colCW();
-    }
-
-    private float colBW() {
-        return colCX() - 8f - colBX();
-    }
-
-    // --- centre column: four square battle slots in a row, the weapon bar, then the 3x4 bag ---
-    private float slotCellSize() {
-        return Math.min(34f, (float) Math.floor((colBW() - 9f) / 4f));
-    }
-
-    private float[] slotCardRect(int k) {
-        float s = slotCellSize(), gap = 3f;
-        float total = s * 4f + gap * 3f;
-        float x0 = colBX() + Math.round((colBW() - total) * 0.5f);
-        return new float[]{x0 + k * (s + gap), sumTop() - 18f - s, s, s};
-    }
-
-    private float weaponTitleY() {
-        return slotCardRect(0)[1] - 9f;
+    private float weaponCellH() {
+        return compact() ? 50f : 58f;
     }
 
     private float[] weaponCellRect() {
-        // caption glyphs reach 9 px below their line: 3 px of air, then the weapon row
-        float top = weaponTitleY() - 12f;
-        return new float[]{colBX(), top - 24f, colBW(), 24f};
+        return new float[]{centreX(), sumTop() - weaponCellH(), gridW(), weaponCellH()};
     }
 
-    private float bagTitleY() {
-        return weaponCellRect()[1] - 8f;
+    private float slotsCaptionY() {
+        return sumTop() - weaponCellH() - 10f;
     }
 
-    private float bagCellSize() {
-        return Math.min(40f, (float) Math.floor((colBW() - 8f) / 3f));
+    private float[] slotCardRect(int k) {
+        float s = slotCellSize(), gap = sumGap();
+        return new float[]{centreX() + k * (s + gap), slotsCaptionY() - 11f - s, s, s};
     }
 
-    /** Bag cell rect {x, y, w, h} for cell 0..11: 3 columns x 4 rows, centred in the centre column. */
+    private float bagCaptionY() {
+        return slotCardRect(0)[1] - 10f;
+    }
+
+    /** Bag cell rect {x, y, w, h} for cell 0..11: 4 columns x 3 rows, the columns line up with the battle slots. */
     private float[] bagCellRect(int i) {
-        float cs = bagCellSize(), gap = 4f;
-        int col = i % 3, row = i / 3;
-        float gridW = cs * 3f + gap * 2f;
-        float x0 = colBX() + Math.round((colBW() - gridW) * 0.5f);
-        float top = bagTitleY() - 12f - row * (cs + gap);
-        return new float[]{x0 + col * (cs + gap), top - cs, cs, cs};
+        float cs = bagCellSize(), gap = sumGap();
+        int col = i % 4, row = i / 4;
+        float top = bagCaptionY() - 11f - row * (cs + gap);
+        return new float[]{centreX() + col * (cs + gap), top - cs, cs, cs};
     }
 
-    // --- right column: a tall hero showcase (like Minecraft) and beside it four square armour slots ---
-    private static final float ENCH_SZ = 16f;
-
-    /** Hero preview scale: 4x on a full 640 window, 3x on narrow ones. */
+    // --- right column: a big hero showcase (like Minecraft) and, beside the hero, four square armour slots ---
     private float heroScale() {
-        return colCW() >= 118f ? 4f : 3f;
+        return compact() ? 8f : 9f;
     }
 
-    private float heroBoxX() {
-        return colCX() + 3f;
+    private float heroPadX() {
+        return compact() ? 3f : 8f;
+    }
+
+    private float heroPadBottom() {
+        return compact() ? 5f : 6f;
     }
 
     private float heroBoxW() {
-        return 16f * heroScale();
+        return 16f * heroScale() + heroPadX() * 2f;
     }
 
-    private float heroBoxTop() {
-        return sumTop() - 16f;
-    }
-
-    private float heroBoxBottom() {
-        return heroBoxTop() - (20f * heroScale() + 16f);
+    private float heroBoxH() {
+        return 20f * heroScale() + heroPadBottom() + (compact() ? 3f : 5f);
     }
 
     private float armorCellSize() {
-        return colCW() >= 118f ? 30f : 28f;
+        return compact() ? 25f : 30f;
+    }
+
+    private float armorMiniSize() {
+        return compact() ? 14f : 16f;
+    }
+
+    private float armorColGap() {
+        return compact() ? 4f : 5f;
+    }
+
+    private float armorMiniGap() {
+        return compact() ? 2f : 3f;
+    }
+
+    private float heroZoneW() {
+        return heroBoxW() + armorColGap() + armorCellSize() + armorMiniGap() + armorMiniSize();
+    }
+
+    private float heroZoneX() {
+        return treeRight() - heroZoneW();
+    }
+
+    private float heroBoxX() {
+        return heroZoneX();
+    }
+
+    private float heroBoxTop() {
+        return sumTop();
+    }
+
+    private float heroBoxBottom() {
+        return heroBoxTop() - heroBoxH();
+    }
+
+    private float heroX() {
+        return heroBoxX() + heroPadX();
+    }
+
+    private float heroY() {
+        return heroBoxBottom() + heroPadBottom();
     }
 
     private float armorColX() {
-        return heroBoxX() + heroBoxW() + 3f;
+        return heroBoxX() + heroBoxW() + armorColGap();
     }
 
-    /** Armour slot cell rect {x, y, w, h} for slot 0..3 (head, body, legs, boots), top to bottom. */
+    /**
+     * Armour cell rect {x, y, w, h} for slot 0..3 (head, body, legs, boots). The head slot sits beside
+     * the hero's head, the body slot beside the torso; the legs and boots slots are stacked at the
+     * bottom of the showcase next to the hero's legs and feet (they are too close for full-size cells).
+     */
     private float[] armorCellRect(int s) {
-        float cs = armorCellSize();
-        float top = heroBoxTop() - s * (cs + 3f);
-        return new float[]{armorColX(), top - cs, cs, cs};
+        float cs = armorCellSize(), sc = heroScale(), bottom = heroBoxBottom();
+        float bootsCy = bottom + 1f + cs * 0.5f;
+        float legsCy = bootsCy + cs + 1f;
+        float cy;
+        switch (s) {
+            case 0: cy = heroY() + 15.5f * sc; break; // head
+            case 1: cy = heroY() + 8.5f * sc; break;  // torso
+            case 2: cy = legsCy; break;               // legs
+            default: cy = bootsCy; break;             // boots
+        }
+        return new float[]{armorColX(), cy - cs * 0.5f, cs, cs};
     }
 
     /** Small square enchantment slot right beside an armour cell. */
     private float[] armorMiniRect(int s) {
         float[] r = armorCellRect(s);
-        return new float[]{r[0] + r[2] + 3f, r[1] + (r[3] - ENCH_SZ) * 0.5f, ENCH_SZ, ENCH_SZ};
+        float ms = armorMiniSize();
+        return new float[]{r[0] + r[2] + armorMiniGap(), r[1] + (r[3] - ms) * 0.5f, ms, ms};
     }
 
     /** Weapon switch chevron rect {x, y, w, h} (0 = left "<", 1 = right ">"). */
@@ -649,17 +691,21 @@ public final class TreeScreen extends ScreenAdapter {
         mouseY = VIEW_H * (1f - Gdx.input.getY() / gh);
     }
 
-    /** Dev harness: fires the scripted clicks (--clicks) that are due, moving the forced cursor there. */
+    /**
+     * Dev harness: fires the scripted clicks (--clicks) that are due, moving the forced cursor there.
+     * An entry with a negative time ("m1.5:x,y") only moves the cursor (hover checks, no click).
+     */
     private boolean devClick(float time) {
         if (options.devClickTimes == null) return false;
         boolean fired = false;
-        while (devClickIdx < options.devClickTimes.length && time >= options.devClickTimes[devClickIdx]) {
+        while (devClickIdx < options.devClickTimes.length
+                && time >= Math.abs(options.devClickTimes[devClickIdx])) {
             forcedMouseX = options.devClickX[devClickIdx];
             forcedMouseY = options.devClickY[devClickIdx];
+            if (options.devClickTimes[devClickIdx] >= 0f) fired = true;
             devClickIdx++;
-            fired = true;
+            updateMouse();
         }
-        if (fired) updateMouse();
         return fired;
     }
 
@@ -695,7 +741,7 @@ public final class TreeScreen extends ScreenAdapter {
 
     /** Node id under logical point (mx, my): a real node id, {@link TreeDef#ROOT} or null. */
     private String nodeAt(float mx, float my) {
-        float dx = mx - treeCx(), dy = my - ROOT_Y;
+        float dx = mx - viewCx(), dy = my - rootY();
         if (dx * dx + dy * dy <= (ROOT_R + 4f) * (ROOT_R + 4f)) return TreeDef.ROOT;
         for (TreeDef.Node n : def.nodes) {
             float ddx = mx - nodeX(n), ddy = my - nodeY(n);
@@ -835,7 +881,21 @@ public final class TreeScreen extends ScreenAdapter {
                 }
                 for (int i = 0; i < Items.CAPACITY; i++) {
                     float[] r = bagCellRect(i);
-                    if (inRect(mouseX, mouseY, r[0], r[1], r[2], r[3]) && i < Items.cells(game.run).size()) hoverBag = i;
+                    if (inRect(mouseX, mouseY, r[0], r[1], r[2], r[3])) hoverBag = i;
+                }
+                // hovering another target drops the previous selection: hover always wins and the
+                // old selection highlight is cleared; the same target keeps its selection (click-click cycles)
+                if (hoverSlot >= 0 && selectedSlot != hoverSlot) {
+                    selectedSlot = -1;
+                    selectedGear = -1;
+                }
+                if (hoverGear >= 0 && selectedGear != hoverGear) {
+                    selectedGear = -1;
+                    selectedSlot = -1;
+                }
+                if (hoverBag >= 0) {
+                    selectedSlot = -1;
+                    selectedGear = -1;
                 }
             }
             if (hoverPanel && hoverSlot < 0 && hoverGear < 0 && hoverBag < 0 && hoverTab < 0) {
@@ -856,8 +916,8 @@ public final class TreeScreen extends ScreenAdapter {
             return;
         }
 
-        // tree tabs: seal belt, weapon chevrons and nodes (in the tree area), then panel widgets
-        if (hoverTab < 0 && !hoverBack && !(panDown && panMoved)) {
+        // tree tabs: seal belt, weapon chevrons and nodes (only inside the tree strip, never under the panel)
+        if (hoverTab < 0 && !hoverBack && !(panDown && panMoved) && mouseX < panelX() - 2f) {
             ArrayList<String> belt = beltSeals();
             for (int i = 0; i < belt.size(); i++) {
                 if (onSeal(i, mouseX, mouseY)) hoverSeal = i;
@@ -920,7 +980,7 @@ public final class TreeScreen extends ScreenAdapter {
 
     /** Learned-item row in the slot panel {x, y, w, h}. */
     private float[] slotRowRect(int i) {
-        float top = 174f - i * 25f;
+        float top = PANEL_HEAD_Y - 59f - i * 25f;
         return new float[]{panelX() + 10f, top - 23f, PANEL_W - 20f, 23f};
     }
 
@@ -935,7 +995,7 @@ public final class TreeScreen extends ScreenAdapter {
     }
 
     private float gearRowsTop() {
-        return 148f;
+        return PANEL_HEAD_Y - 85f;
     }
 
     // =========================================================================
@@ -1231,7 +1291,7 @@ public final class TreeScreen extends ScreenAdapter {
             run.save();
             game.audio.play("orb_pickup", 0.5f, 1.05f);
             toast(game.loc.f("slots.toast.set", k + 1, idName(id)), true);
-            burst(colBX() + colBW() * 0.5f, slotCardRect(k)[1] + 28f, ca.set(1f, 0.84f, 0.52f, 1f), 10);
+            burst(centreX() + gridW() * 0.5f, slotCardRect(k)[1] + 28f, ca.set(1f, 0.84f, 0.52f, 1f), 10);
         } else {
             game.audio.play("ui_switch", 0.3f, 0.95f);
         }
@@ -1391,7 +1451,7 @@ public final class TreeScreen extends ScreenAdapter {
             run.save();
             game.audio.play("orb_pickup", 0.55f, 1.02f);
             toast(game.loc.f("hero.toast.weapon", game.loc.t(d.nameKey)), true);
-            burst(treeCx(), ROOT_Y, ca.set(1f, 0.84f, 0.52f, 1f), 12);
+            burst(viewCx(), rootY(), ca.set(1f, 0.84f, 0.52f, 1f), 12);
             updateHover();
         } else {
             game.audio.play("ui_switch", 0.3f, 0.6f);
@@ -1797,7 +1857,8 @@ public final class TreeScreen extends ScreenAdapter {
         }
         float w = inner + 7f, h = 13f;
         float x0 = Math.round(x - w * 0.5f);
-        // keep the tag on screen even when the outer column is dragged towards the panel
+        // a tag of a node still inside the strip is nudged left at the panel edge so the price stays readable;
+        // nodes dragged out of the strip are not drawn at all, so nothing piles up at the edge
         x0 = Math.max(treeLeft() + 2f, Math.min(panelX() - 2f - w, x0));
         float y0 = Math.round(y - R + 2f - h);
         Draw.rect(batch, game.art.white, x0, y0, w, h, tmp.set(0.055f, 0.045f, 0.07f, dim ? 0.82f : 0.96f));
@@ -1827,6 +1888,8 @@ public final class TreeScreen extends ScreenAdapter {
     private void drawNode(TreeDef.Node n) {
         RunState run = game.run;
         float x = nodeX(n), y = nodeY(n), R = NODE_R;
+        // a medallion dragged out of the tree strip (under the panel or off screen) is not drawn at all
+        if (x < treeLeft() || x > treeRight()) return;
         int lvl = TreeDef.level(levels, n.id);
         boolean owned = lvl > 0;
         boolean unlocked = TreeDef.unlocked(levels, n);
@@ -1914,15 +1977,18 @@ public final class TreeScreen extends ScreenAdapter {
         if (hovered) Draw.pixelCircle(batch, game.art.white, x, y, R + 2.5f, 1, tmp.set(1f, 0.93f, 0.8f, 0.55f));
         if (selected) selectionRing(x, y, R + 2f);
 
-        // name right above the medallion (kept on screen, even for the outer columns or a panned tree)
-        String nodeName = game.loc.t(n.nameKey);
-        layout.setText(game.fonts.tiny, nodeName);
-        float half = layout.width * 0.5f;
-        float lx = Math.max(treeLeft() + half + 1f, Math.min(panelX() - 2f - half, x));
-        text(batch, game.fonts.tiny, nodeName, Math.round(lx - half), y + R + 15f, labelCol, owned || unlocked);
-
-        // price tag tucked over the bottom edge of the medallion (nothing to pay when maxed)
-        if (!maxed) drawNodeCostTag(run, n, x, y, R, !unlocked, owned);
+        // the caption and the price tag belong to the medallion and pan with it; once the medallion is
+        // dragged out of the strip they are not drawn at all (no labels or tags piling up at the panel edge)
+        boolean inStrip = x >= treeLeft() + 4f && x <= treeRight() - 4f;
+        if (inStrip) {
+            String nodeName = game.loc.t(n.nameKey);
+            layout.setText(game.fonts.tiny, nodeName);
+            float half = layout.width * 0.5f;
+            float lx = Math.max(treeLeft() + half + 1f, Math.min(panelX() - 2f - half, x));
+            text(batch, game.fonts.tiny, nodeName, Math.round(lx - half), y + R + 15f, labelCol, owned || unlocked);
+            // price tag tucked over the bottom edge of the medallion (nothing to pay when maxed)
+            if (!maxed) drawNodeCostTag(run, n, x, y, R, !unlocked, owned);
+        }
 
         // "you can buy / place here" badge (right shoulder of the medallion)
         boolean showPlus = false;
@@ -2132,72 +2198,37 @@ public final class TreeScreen extends ScreenAdapter {
     // ---- summary tab -----------------------------------------------------------------------
 
     private void drawSummary() {
-        drawSummaryStats();
-        drawSummaryCenter();
+        drawSummaryCentre();
         drawSummaryHero();
     }
 
-    /** Left column: HP / mana bars and every stat of the build. */
-    private void drawSummaryStats() {
-        RunState run = game.run;
-        float ax = colAX(), aw = colAW(), top = sumTop();
-        card(ax, 16f, aw, top - 16f);
-        text(batch, game.fonts.tiny, game.loc.t("hero.stats"), ax + 6f, top - 6f, tmp.set(0.9f, 0.8f, 0.6f, 0.95f), true);
-        PlayerMods mods = PlayerMods.compute(run);
-        float maxHp = 100f + Math.max(0, run.bonusMaxHp) + mods.maxHp;
-        float maxMp = 100f + Math.max(0, run.bonusMaxMana) + mods.maxMana;
-        statBar(ax + 6f, top - 47f, aw - 12f, game.loc.t("hero.hp"), Math.round(maxHp), 1f, Colors.HP);
-        statBar(ax + 6f, top - 81f, aw - 12f, game.loc.t("hero.mp"), Math.round(maxMp), 1f, MANA_COLOR);
-        float sy = top - 100f;
-        float sy0 = sy;
-        sy = drawHeroStat(ax + 6f, aw - 12f, sy, CoreTree.ST_DAMAGE, mods);
-        sy = drawHeroStat(ax + 6f, aw - 12f, sy, CoreTree.ST_RADIUS, mods);
-        sy = drawHeroStat(ax + 6f, aw - 12f, sy, CoreTree.ST_CAST, mods);
-        sy = drawHeroStat(ax + 6f, aw - 12f, sy, CoreTree.ST_MANA, mods);
-        sy = drawHeroStat(ax + 6f, aw - 12f, sy, PlayerMods.ST_GUARD, mods);
-        sy = drawHeroStat(ax + 6f, aw - 12f, sy, PlayerMods.ST_PACE, mods);
-        sy = drawHeroStat(ax + 6f, aw - 12f, sy, CoreTree.ST_REGEN, mods);
-        if (sy == sy0) {
-            // no bonuses yet: explain what this column is for instead of leaving an empty card
-            sy = wrapped(batch, game.fonts.tiny, game.loc.t("hero.statsEmpty"), ax + 6f, sy + 1f, aw - 12f, 11f,
-                    tmp.set(0.64f, 0.6f, 0.64f, 0.92f), false);
-        }
-        // the full breakdown by sections lives in the right panel: say so right under the stats
-        wrapped(batch, game.fonts.tiny, game.loc.t("hero.statsHint"), ax + 6f, sy - 3f, aw - 12f, 11f,
-                tmp.set(0.56f, 0.53f, 0.58f, 0.9f), false);
-    }
-
-    /** Centre column: the four battle slots, the weapon in hand and the bag. */
-    private void drawSummaryCenter() {
-        float bx = colBX(), top = sumTop();
-        text(batch, game.fonts.tiny, game.loc.t("hero.slots"), bx + 2f, top - 7f, tmp.set(0.9f, 0.8f, 0.6f, 0.95f), true);
+    /** Centre block: the big weapon cell on top, the four battle slots in a row and the 4x3 bag under them. */
+    private void drawSummaryCentre() {
+        float bx = centreX();
+        drawWeaponCell();
+        text(batch, game.fonts.tiny, game.loc.t("hero.slots"), bx + 1f, slotsCaptionY(), tmp.set(0.9f, 0.8f, 0.6f, 0.95f), true);
         String[] ids = slotIds();
         for (int k = 0; k < 4; k++) drawSlotCard(k, ids[k]);
-        text(batch, game.fonts.tiny, game.loc.t("hero.kind.weapon"), bx + 2f, weaponTitleY(), tmp.set(0.9f, 0.8f, 0.6f, 0.95f), true);
-        drawWeaponCell();
         ArrayList<Items.Cell> cells = Items.cells(game.run);
-        text(batch, game.fonts.tiny, game.loc.f("hero.bag", cells.size(), Items.CAPACITY), bx + 2f, bagTitleY(),
+        text(batch, game.fonts.tiny, game.loc.f("hero.bag", cells.size(), Items.CAPACITY), bx + 1f, bagCaptionY(),
                 tmp.set(0.9f, 0.8f, 0.6f, 0.95f), true);
         for (int i = 0; i < Items.CAPACITY; i++) drawBagCell(i, i < cells.size() ? cells.get(i) : null);
     }
 
-    /** Right column: the tall hero showcase and, beside it, four square armour slots, each with a small enchant slot. */
+    /** Right of the centre block: the big hero showcase, armour slots beside their body parts, HP/MP and enchantments. */
     private void drawSummaryHero() {
         RunState run = game.run;
-        float cx0 = colCX(), cw = colCW();
-        card(cx0, 16f, cw, sumTop() - 16f);
-        text(batch, game.fonts.tiny, game.loc.t("hero.card"), cx0 + 6f, sumTop() - 6f, tmp.set(0.9f, 0.8f, 0.6f, 0.95f), true);
-        // tall showcase box: the hero stands on its floor, big sprite with the armour overlay and eyes on the cursor
-        float bx = heroBoxX(), bTop = heroBoxTop(), bh = bTop - heroBoxBottom(), bw = heroBoxW();
-        Draw.rect(batch, game.art.white, bx, bTop - bh, bw, bh, tmp.set(0.035f, 0.03f, 0.05f, 0.92f));
-        Draw.frame(batch, game.art.white, bx, bTop - bh, bw, bh, 1f, tmp.set(0.6f, 0.5f, 0.42f, 0.34f));
-        Draw.rect(batch, game.art.white, bx + 1f, bTop - 2f, bw - 2f, 1f, tmp.set(1f, 0.9f, 0.72f, 0.1f));
+        float bx = heroBoxX(), bw = heroBoxW(), bTop = heroBoxTop(), bBot = heroBoxBottom(), bh = bTop - bBot;
+        Draw.rect(batch, game.art.white, bx, bBot, bw, bh, tmp.set(0.035f, 0.03f, 0.05f, 0.94f));
+        Draw.frame(batch, game.art.white, bx, bBot, bw, bh, 1f, tmp.set(0.62f, 0.52f, 0.42f, 0.4f));
+        Draw.rect(batch, game.art.white, bx + 1f, bTop - 2f, bw - 2f, 1f, tmp.set(1f, 0.9f, 0.72f, 0.12f));
+        Draw.rect(batch, game.art.white, bx + 2f, bBot + 2f, bw - 4f, 2f, tmp.set(0.12f, 0.1f, 0.13f, 0.9f));
         float s = heroScale();
         float hw = 16f * s, hh = 20f * s;
-        float hx = Math.round(bx + (bw - hw) * 0.5f), hy = Math.round(bTop - bh + 8f);
+        float hx = heroX(), hy = heroY();
         float hcx = hx + hw * 0.5f, hcy = hy + hh * 0.5f;
-        batch.setColor(1f, 1f, 1f, 0.55f);
-        batch.draw(game.art.shadow, hcx - hw * 0.44f, hy - hh * 0.1f, hw * 0.88f, hh * 0.2f);
+        batch.setColor(1f, 1f, 1f, 0.6f);
+        batch.draw(game.art.shadow, hcx - hw * 0.42f, hy - 1f, hw * 0.84f, 7f);
         batch.setColor(Color.WHITE);
         float dx = mouseX - hcx, dy = mouseY - hcy;
         int dir;
@@ -2206,7 +2237,7 @@ public final class TreeScreen extends ScreenAdapter {
         batch.draw(game.art.hero[dir][0], hx, hy, hw, hh);
         batch.setColor(Color.WHITE);
         HeroLook.drawArmor(batch, game.art.white, hx, hy, s, run, tmp);
-        // eyes look at the cursor: half a sprite pixel of shift
+        // eyes look at the cursor
         float lx = Math.max(-1f, Math.min(1f, dx / 46f));
         float ly = Math.max(-1f, Math.min(1f, dy / 34f));
         float ex = Math.round(lx) * s * 0.5f, ey = Math.round(ly) * s * 0.5f;
@@ -2219,37 +2250,53 @@ public final class TreeScreen extends ScreenAdapter {
         } else if (dir == 2) {
             drawEye(hx + 9f * s + ex, hy + 14f * s + ey, ew, ew);
         }
-        // the chosen element right under the showcase
-        float elemY = bTop - bh - 11f;
+        // chosen element in the corner of the showcase
         if (run.elementChosen) {
             int idx = TreeDef.ownIndex(run);
             Color ec = orbColor(idx);
-            drawOrb(idx, bx + 5f, elemY - 4f, 11f, 1f, false);
-            text(batch, game.fonts.tiny, game.loc.t("element." + run.elementId), bx + 12f, elemY,
-                    tmp.set(Math.min(1f, ec.r * 0.85f + 0.2f), Math.min(1f, ec.g * 0.85f + 0.2f), Math.min(1f, ec.b * 0.85f + 0.2f), 1f), true);
+            drawOrb(idx, bx + 9f, bTop - 8f, 11f, 1f, false);
+            text(batch, game.fonts.tiny, game.loc.t("element." + run.elementId), bx + 16f, bTop - 3f,
+                    tmp.set(Math.min(1f, ec.r * 0.85f + 0.22f), Math.min(1f, ec.g * 0.85f + 0.22f),
+                            Math.min(1f, ec.b * 0.85f + 0.22f), 1f), true);
         }
-        // the four square armour slots, each with its small enchantment slot
+        // armour slots beside the body parts they belong to, each with its enchantment gem beside it
+        float ax = armorColX();
         for (int i = 0; i < 4; i++) {
+            float[] r = armorCellRect(i);
+            float cy = r[1] + r[3] * 0.5f;
+            boolean hot = hoverGear == i || selectedGear == i;
+            float lx0 = bx + bw + 1f, lx1 = ax - 1f;
+            for (float lx2 = lx0; lx2 <= lx1; lx2 += 2f) {
+                Draw.rect(batch, game.art.white, lx2, cy, 1f, 1f,
+                        hot ? tmp.set(1f, 0.9f, 0.62f, 0.95f) : tmp.set(0.82f, 0.72f, 0.56f, 0.55f));
+            }
             drawArmorCell(i);
             drawArmorEnchantMini(i);
         }
-        // armour enchantments of the equipped pieces, listed under the hero showcase and the armour column
-        float ey2 = Math.min(bTop - bh, armorCellRect(3)[1]) - 12f;
-        text(batch, game.fonts.tiny, game.loc.t("hero.enchTitle"), cx0 + 6f, ey2, tmp.set(0.9f, 0.8f, 0.6f, 0.95f), true);
-        ey2 -= 13f;
+        // HP and mana bars under the showcase
+        PlayerMods mods = PlayerMods.compute(run);
+        float maxHp = 100f + Math.max(0, run.bonusMaxHp) + mods.maxHp;
+        float maxMp = 100f + Math.max(0, run.bonusMaxMana) + mods.maxMana;
+        float zw = heroZoneW(), barW = (float) Math.floor((zw - 8f) * 0.5f), barY = bBot - 25f;
+        statBar(heroZoneX(), barY, barW, game.loc.t("hero.hp"), Math.round(maxHp), 1f, Colors.HP);
+        statBar(treeRight() - barW, barY, barW, game.loc.t("hero.mp"), Math.round(maxMp), 1f, MANA_COLOR);
+        // armour enchantments of the equipped pieces
+        float ey2 = barY - 17f;
+        text(batch, game.fonts.tiny, game.loc.t("hero.enchTitle"), heroZoneX() + 1f, ey2, tmp.set(0.9f, 0.8f, 0.6f, 0.95f), true);
+        ey2 -= 14f;
         boolean any = false;
         for (int i = 0; i < 4; i++) {
             Items.Def d = Items.byId(Items.equippedArmor(run, i));
             if (d == null || d.effectKey == null || d.effectKey.isEmpty()) continue;
             any = true;
             Color gc = Colors.hex(d.tintHex);
-            Draw.filledCircle(batch, game.art.white, cx0 + 10f, ey2 - 4f, 3f, tmp.set(gc.r, gc.g, gc.b, 1f));
-            Draw.filledCircle(batch, game.art.white, cx0 + 9f, ey2 - 3f, 1.2f, tmp.set(1f, 1f, 1f, 0.7f));
-            text(batch, game.fonts.tiny, game.loc.t(d.effectKey), cx0 + 17f, ey2, tmp.set(1f, 0.9f, 0.7f, 0.96f), false);
-            ey2 -= 12f;
+            Draw.filledCircle(batch, game.art.white, heroZoneX() + 5f, ey2 - 4f, 3f, tmp.set(gc.r, gc.g, gc.b, 1f));
+            Draw.filledCircle(batch, game.art.white, heroZoneX() + 4f, ey2 - 3f, 1.2f, tmp.set(1f, 1f, 1f, 0.7f));
+            text(batch, game.fonts.tiny, game.loc.t(d.effectKey), heroZoneX() + 12f, ey2, tmp.set(1f, 0.9f, 0.7f, 0.96f), false);
+            ey2 -= 11f;
         }
         if (!any) {
-            wrapped(batch, game.fonts.tiny, game.loc.t("hero.enchNone"), cx0 + 6f, ey2 + 2f, cw - 12f, 11f,
+            wrapped(batch, game.fonts.tiny, game.loc.t("hero.enchNone"), heroZoneX() + 1f, ey2 + 1f, zw - 2f, 11f,
                     tmp.set(0.58f, 0.55f, 0.58f, 0.9f), false);
         }
     }
@@ -2291,21 +2338,29 @@ public final class TreeScreen extends ScreenAdapter {
         return y - 13f;
     }
 
+    /** Fill + frame of an item cell; the hover outline sits outside the cell so selection and hover show together. */
+    private void cellFrame(float x, float y, float w, float h, boolean sel, boolean hov) {
+        Draw.rect(batch, game.art.white, x, y, w, h, sel ? tmp.set(0.16f, 0.12f, 0.135f, 0.96f)
+                : tmp.set(0.07f, 0.058f, 0.088f, hov ? 0.96f : 0.86f));
+        Draw.frame(batch, game.art.white, x, y, w, h, 1f, sel ? tmp.set(1f, 0.82f, 0.46f, 0.92f)
+                : (hov ? tmp.set(0.84f, 0.76f, 0.62f, 0.7f) : tmp.set(0.52f, 0.45f, 0.42f, 0.34f)));
+        if (hov) {
+            Draw.frame(batch, game.art.white, x - 2f, y - 2f, w + 4f, h + 4f, 1f, tmp.set(1f, 0.93f, 0.8f, sel ? 0.55f : 0.4f));
+        }
+    }
+
     private void drawSlotCard(int k, String id) {
         float[] r = slotCardRect(k);
         float x = r[0], y = r[1], s = r[2], top = y + s;
         boolean sel = selectedSlot == k;
         boolean hov = hoverSlot == k;
-        Draw.rect(batch, game.art.white, x, y, s, s, sel ? tmp.set(0.16f, 0.12f, 0.135f, 0.96f)
-                : tmp.set(0.07f, 0.058f, 0.088f, hov ? 0.96f : 0.86f));
-        Draw.frame(batch, game.art.white, x, y, s, s, 1f, sel ? tmp.set(1f, 0.82f, 0.46f, 0.9f)
-                : (hov ? tmp.set(0.84f, 0.76f, 0.62f, 0.65f) : tmp.set(0.52f, 0.45f, 0.42f, 0.34f)));
+        cellFrame(x, y, s, s, sel, hov);
         // hotkey number in the corner
         Draw.rect(batch, game.art.white, x + 2f, top - 13f, 11f, 11f, tmp.set(0.035f, 0.03f, 0.05f, 0.92f));
         ctext(batch, game.fonts.tiny, Integer.toString(k + 1), x + 7.5f, top - 3f,
                 sel ? tmp.set(1f, 0.92f, 0.72f, 1f) : tmp.set(0.86f, 0.8f, 0.72f, 0.92f), false);
         if (id == null) {
-            ctext(batch, game.fonts.small, "—", x + s * 0.5f, y + s * 0.5f + 4f, tmp.set(0.5f, 0.46f, 0.52f, 0.9f), false);
+            ctext(batch, game.fonts.small, "—", x + s * 0.5f, y + s * 0.5f + 3f, tmp.set(0.5f, 0.46f, 0.52f, 0.9f), false);
             return;
         }
         // the icon fills the square (the name and description live in the right panel on hover / selection)
@@ -2314,7 +2369,7 @@ public final class TreeScreen extends ScreenAdapter {
         RuneDef rn = sp == null ? Teaching.runeOrNull(game.data, id) : null;
         if (sp != null) {
             TextureRegion icon = spellSprite(sp);
-            float scale = Math.min(2.2f, (s - 12f) / Math.max(1, Math.max(icon.getRegionWidth(), icon.getRegionHeight())));
+            float scale = Math.min(2.6f, (s - 12f) / Math.max(1, Math.max(icon.getRegionWidth(), icon.getRegionHeight())));
             float iw = icon.getRegionWidth() * scale, ih = icon.getRegionHeight() * scale;
             batch.setColor(Color.WHITE);
             batch.draw(icon, Math.round(icx - iw * 0.5f), Math.round(icy - ih * 0.5f), iw, ih);
@@ -2327,35 +2382,43 @@ public final class TreeScreen extends ScreenAdapter {
 
     private void drawWeaponCell() {
         float[] r = weaponCellRect();
-        boolean sel = selectedGear == 4;
-        boolean hov = hoverGear == 4;
-        Draw.rect(batch, game.art.white, r[0], r[1], r[2], r[3], sel ? tmp.set(0.16f, 0.12f, 0.135f, 0.96f)
-                : tmp.set(0.07f, 0.058f, 0.088f, hov ? 0.96f : 0.86f));
-        Draw.frame(batch, game.art.white, r[0], r[1], r[2], r[3], 1f, sel ? tmp.set(1f, 0.82f, 0.46f, 0.9f)
-                : (hov ? tmp.set(0.84f, 0.76f, 0.62f, 0.65f) : tmp.set(0.52f, 0.45f, 0.42f, 0.34f)));
+        boolean sel = selectedGear == 4, hov = hoverGear == 4;
+        cellFrame(r[0], r[1], r[2], r[3], sel, hov);
         Items.Def w = Items.byId(Items.equippedWeapon(game.run));
+        float is = r[3] - (compact() ? 18f : 20f);
+        float plateX = r[0] + 5f, plateY = r[1] + 5f, plateW = is + 8f, plateH = r[3] - 10f;
+        Draw.rect(batch, game.art.white, plateX, plateY, plateW, plateH, tmp.set(0.04f, 0.034f, 0.055f, 0.9f));
+        Draw.frame(batch, game.art.white, plateX, plateY, plateW, plateH, 1f, tmp.set(0.62f, 0.52f, 0.42f, 0.28f));
         Color tint = w == null ? tmp.set(1f, 0.84f, 0.52f, 1f) : tmp.set(Colors.hex(w.tintHex));
-        TreeIcons.draw(batch, game.art.white, w == null ? "hands" : w.icon, Math.round(r[0] + 4f), Math.round(r[1] + 6f), tint,
+        TreeIcons.drawScaled(batch, game.art.white, w == null ? "hands" : w.icon, Math.round(plateX + 4f), Math.round(plateY + 4f), is / 11f, tint,
                 tmp2.set(Math.min(1f, tint.r * 1.2f + 0.12f), Math.min(1f, tint.g * 1.2f + 0.12f), Math.min(1f, tint.b * 1.2f + 0.12f), 1f));
-        // the full weapon name, or its short form when the bar is too narrow (long names on a 1024 window)
-        String name = w == null ? game.loc.t("item.hands.name") : game.loc.t(w.nameKey);
-        float avail = r[2] - 19f;
-        layout.setText(game.fonts.tiny, name);
-        if (layout.width > avail && w != null) name = game.loc.t(w.shortKey);
-        text(batch, game.fonts.tiny, name, r[0] + 17f, r[1] + 14f, tmp.set(0.95f, 0.9f, 0.82f, 0.96f), true);
+        float tx = plateX + plateW + 7f;
+        text(batch, game.fonts.tiny, game.loc.t("hero.kind.weapon"), tx, r[1] + r[3] - 6f, tmp.set(0.82f, 0.74f, 0.6f, 0.95f), false);
+        // the full weapon name: small type when it fits, then tiny, then the short form when the cell is too narrow
+        String full = w == null ? game.loc.t("item.hands.name") : game.loc.t(w.nameKey);
+        String name = full;
+        float avail = r[0] + r[2] - 4f - tx;
+        BitmapFont nf = game.fonts.small;
+        layout.setText(nf, name);
+        if (layout.width > avail) {
+            nf = game.fonts.tiny;
+            layout.setText(nf, name);
+            if (layout.width > avail && w != null) {
+                name = game.loc.t(w.shortKey);
+                layout.setText(game.fonts.small, name);
+                nf = layout.width <= avail ? game.fonts.small : game.fonts.tiny;
+            }
+        }
+        text(batch, nf, name, tx, nf == game.fonts.small ? r[1] + 24f : r[1] + 25f, tmp.set(0.96f, 0.92f, 0.84f, 0.98f), true);
     }
 
     private void drawArmorCell(int s) {
         float[] r = armorCellRect(s);
-        boolean sel = selectedGear == s;
-        boolean hov = hoverGear == s;
-        Draw.rect(batch, game.art.white, r[0], r[1], r[2], r[3], sel ? tmp.set(0.16f, 0.12f, 0.135f, 0.96f)
-                : tmp.set(0.07f, 0.058f, 0.088f, hov ? 0.96f : 0.86f));
-        Draw.frame(batch, game.art.white, r[0], r[1], r[2], r[3], 1f, sel ? tmp.set(1f, 0.82f, 0.46f, 0.9f)
-                : (hov ? tmp.set(0.84f, 0.76f, 0.62f, 0.65f) : tmp.set(0.52f, 0.45f, 0.42f, 0.34f)));
+        boolean sel = selectedGear == s, hov = hoverGear == s;
+        cellFrame(r[0], r[1], r[2], r[3], sel, hov);
         String id = Items.equippedArmor(game.run, s);
         Items.Def d = Items.byId(id);
-        float is = r[2] - 8f;
+        float is = r[2] - 7f;
         float ix = Math.round(r[0] + (r[2] - is) * 0.5f), iy = Math.round(r[1] + (r[3] - is) * 0.5f);
         if (d != null) {
             Color tint = tmp.set(Colors.hex(d.tintHex));
@@ -2365,8 +2428,9 @@ public final class TreeScreen extends ScreenAdapter {
             // empty slot: a dim silhouette of the piece that belongs here (like empty armour slots in Minecraft)
             String hint = "head".equals(Items.ARMOR_SLOT_IDS[s]) ? "hood" : ("body".equals(Items.ARMOR_SLOT_IDS[s]) ? "robe"
                     : ("legs".equals(Items.ARMOR_SLOT_IDS[s]) ? "trousers" : "boots"));
+            float a = hov || sel ? 0.72f : 0.5f;
             TreeIcons.drawScaled(batch, game.art.white, hint, ix, iy, is / 11f,
-                    tmp.set(0.3f, 0.27f, 0.31f, 0.95f), tmp2.set(0.26f, 0.24f, 0.28f, 0.95f));
+                    tmp.set(0.36f, 0.33f, 0.38f, a), tmp2.set(0.3f, 0.28f, 0.32f, a));
         }
     }
 
@@ -2386,12 +2450,12 @@ public final class TreeScreen extends ScreenAdapter {
         Draw.frame(batch, game.art.white, m[0], m[1], m[2], m[3], 1f, border);
         float cx = m[0] + m[2] * 0.5f, cy = m[1] + m[3] * 0.5f;
         if (gem != null) {
-            Draw.filledCircle(batch, game.art.white, cx, cy, 4.8f, tmp.set(0.035f, 0.03f, 0.045f, 0.95f));
-            Draw.filledCircle(batch, game.art.white, cx, cy, 3.8f, tmp.set(gem.r, gem.g, gem.b, 1f));
-            Draw.filledCircle(batch, game.art.white, cx - 1f, cy + 1f, 1.4f, tmp.set(1f, 1f, 1f, 0.7f));
+            Draw.filledCircle(batch, game.art.white, cx, cy, m[2] * 0.5f - 2.6f, tmp.set(0.035f, 0.03f, 0.045f, 0.95f));
+            Draw.filledCircle(batch, game.art.white, cx, cy, m[2] * 0.5f - 3.4f, tmp.set(gem.r, gem.g, gem.b, 1f));
+            Draw.filledCircle(batch, game.art.white, cx - 1f, cy + 1f, 1.3f, tmp.set(1f, 1f, 1f, 0.7f));
         } else {
-            Draw.filledCircle(batch, game.art.white, cx, cy, 2.6f, tmp.set(0.035f, 0.03f, 0.045f, 0.9f));
-            Draw.frame(batch, game.art.white, cx - 3f, cy - 3f, 6f, 6f, 1f, tmp.set(0.42f, 0.38f, 0.42f, 0.7f));
+            Draw.filledCircle(batch, game.art.white, cx, cy, 2.4f, tmp.set(0.035f, 0.03f, 0.045f, 0.9f));
+            Draw.frame(batch, game.art.white, cx - 2.5f, cy - 2.5f, 5f, 5f, 1f, tmp.set(0.42f, 0.38f, 0.42f, 0.7f));
         }
     }
 
@@ -2399,8 +2463,7 @@ public final class TreeScreen extends ScreenAdapter {
         float[] r = bagCellRect(i);
         float x = r[0], y = r[1], cs = r[2];
         boolean hov = hoverBag == i && cell != null;
-        Draw.rect(batch, game.art.white, x, y, cs, cs, hov ? tmp.set(0.12f, 0.095f, 0.12f, 0.96f) : tmp.set(0.06f, 0.05f, 0.075f, 0.88f));
-        Draw.frame(batch, game.art.white, x, y, cs, cs, 1f, hov ? tmp.set(1f, 0.84f, 0.5f, 0.85f) : tmp.set(0.5f, 0.43f, 0.4f, 0.32f));
+        cellFrame(x, y, cs, cs, false, hov);
         if (cell == null) return;
         Items.Def d = Items.byId(cell.id);
         if (d == null) return;
@@ -2571,11 +2634,32 @@ public final class TreeScreen extends ScreenAdapter {
         return false;
     }
 
+    /** Toast of the summary tab: a slim pill under the bag, so it never covers the weapon cell or the hero. */
     private void drawToast() {
         if (toastTimer <= 0f || toastText == null || !summaryTab()) return;
         float a = Math.min(1f, toastTimer / 0.4f);
         Color c = toastGood ? tmp.set(GOOD.r, GOOD.g, GOOD.b, a) : tmp.set(BAD.r, BAD.g, BAD.b, a);
-        ctext(batch, game.fonts.small, toastText, treeCx(), 320f, c, true);
+        float x = centreX() + 1f, w = gridW() - 2f, h = 19f, y = 15f;
+        Draw.rect(batch, game.art.white, x, y, w, h, tmp.set(0.045f, 0.038f, 0.06f, 0.88f * a));
+        Draw.frame(batch, game.art.white, x, y, w, h, 1f, toastGood
+                ? tmp.set(GOOD.r * 0.72f, GOOD.g * 0.72f, GOOD.b * 0.72f, 0.5f * a)
+                : tmp.set(BAD.r, BAD.g, BAD.b, 0.5f * a));
+        layout.setText(game.fonts.small, toastText);
+        BitmapFont f = layout.width <= w - 8f ? game.fonts.small : game.fonts.tiny;
+        ctext(batch, f, toastText, centreX() + gridW() * 0.5f, y + h - 5f, c, true);
+    }
+
+    /** Shortens a label with an ellipsis so it fits {@code maxW} in the given font. */
+    private String fitText(BitmapFont font, String text, float maxW) {
+        layout.setText(font, text);
+        if (layout.width <= maxW) return text;
+        String cut = text;
+        while (cut.length() > 1) {
+            cut = cut.substring(0, cut.length() - 1);
+            layout.setText(font, cut + "…");
+            if (layout.width <= maxW) return cut + "…";
+        }
+        return "…";
     }
 
     // =========================================================================
@@ -2589,38 +2673,41 @@ public final class TreeScreen extends ScreenAdapter {
         Draw.frame(batch, game.art.white, px, py, pw, ph, 1f, tmp.set(0.9f, 0.72f, 0.46f, 0.55f));
         Draw.rect(batch, game.art.white, px + 1f, py + ph - 2f, pw - 2f, 1f, tmp.set(1f, 0.9f, 0.72f, 0.1f));
 
-        text(batch, game.fonts.title, game.loc.t(summaryTab() ? "hero.title" : def.titleKey), px + 12f, py + ph - 12f,
-                tmp.set(1f, 0.86f, 0.56f, 1f), true);
-        Draw.rect(batch, game.art.white, px + 10f, py + ph - 38f, pw - 20f, 1f, tmp.set(0.9f, 0.72f, 0.46f, 0.25f));
+        // orb tray in the top-right corner: exactly the HUD tray (sprites + counts, no captions; name on hover)
+        float trayRight = px + pw - 4f, trayTop = py + ph - 4f;
+        OrbTray.draw(batch, game.art, game.fonts, game.loc, game.data, run, run.elementId, trayRight, trayTop, wallTime, mouseX, mouseY);
 
-        // wallet: the same orb tray as the battle HUD (sprites in a row, counts and tiny orb captions)
-        OrbTray.draw(batch, game.art, game.fonts, game.loc, game.data, run, run.elementId, px + PANEL_W - 4f, 305f, wallTime, true, true);
-        Draw.rect(batch, game.art.white, px + 10f, 246f, pw - 20f, 1f, tmp.set(0.9f, 0.72f, 0.46f, 0.25f));
+        text(batch, game.fonts.title, game.loc.t(summaryTab() ? "hero.title" : def.titleKey), px + 12f, PANEL_TITLE_Y,
+                tmp.set(1f, 0.86f, 0.56f, 1f), true);
+        Draw.rect(batch, game.art.white, px + 10f, PANEL_DIV_Y, pw - 20f, 1f, tmp.set(0.9f, 0.72f, 0.46f, 0.25f));
 
         if (summaryTab()) drawSummaryPanel(px);
         else drawTreePanel(px);
+        // the hovered orb name goes on top of the panel content
+        OrbTray.drawHoverLabel(batch, game.art, game.fonts, game.loc, game.data, run, trayRight, trayTop, mouseX, mouseY);
         batch.setColor(Color.WHITE);
     }
 
     // ---- summary panel ----------------------------------------------------------------------
 
+    private static final int ITEM_FROM_BAG = 0, ITEM_FROM_CELL = 1, ITEM_FROM_ROW = 2, ITEM_ROW_ACTIVE = 3;
+
     private void drawSummaryPanel(float px) {
         if (hoverBag >= 0) {
             String id = bagIdAt(hoverBag);
             if (id != null) {
-                drawItemPanel(px, id, true);
+                drawItemPanel(px, id, true, ITEM_FROM_BAG);
                 return;
             }
         }
-        if (hoverGear >= 0 && selectedGear < 0) {
-            // hovering a weapon cell, an armour cell or its enchant mini-slot shows the piece card right away
+        if (hoverGear >= 0) {
+            // the hover card always wins, even for the selected cell or an empty armour slot
             String id = hoverGear == 4 ? Items.equippedWeapon(game.run) : Items.equippedArmor(game.run, hoverGear);
-            if (id != null && Items.byId(id) != null) {
-                drawItemPanel(px, id, true);
-                return;
-            }
+            if (id != null && Items.byId(id) != null) drawItemPanel(px, id, true, ITEM_FROM_CELL);
+            else drawEmptyGearPanel(px, hoverGear);
+            return;
         }
-        if (hoverSlot >= 0 && selectedSlot < 0) {
+        if (hoverSlot >= 0) {
             // hovering a battle slot shows what stands in it (click to pick the slot and change it)
             drawSlotPreviewPanel(px, hoverSlot);
             return;
@@ -2636,7 +2723,8 @@ public final class TreeScreen extends ScreenAdapter {
                 id = hoverGearRow < rows.size() ? rows.get(hoverGearRow) : null;
             }
             if (id != null) {
-                drawItemPanel(px, id, weaponOwnedOrArmorOwned(id));
+                boolean active = selectedGear == 4 ? id.equals(Items.equippedWeapon(game.run)) : id.equals(Items.equippedArmor(game.run, selectedGear));
+                drawItemPanel(px, id, weaponOwnedOrArmorOwned(id), active ? ITEM_ROW_ACTIVE : ITEM_FROM_ROW);
                 return;
             }
         }
@@ -2706,18 +2794,18 @@ public final class TreeScreen extends ScreenAdapter {
     private void drawTotalsPanel(float px) {
         RunState run = game.run;
         PlayerMods mods = PlayerMods.compute(run);
-        float cy = 233f;
+        float cy = PANEL_HEAD_Y;
         Map<String, Float> vals = new java.util.HashMap<>();
         for (String id : SHEET_ATTACK) vals.put(id, mods.total(id));
         for (String id : SHEET_DEFENSE) vals.put(id, mods.total(id));
         for (String id : SHEET_OTHER) vals.put(id, mods.total(id));
         java.util.HashSet<String> shown = new java.util.HashSet<>();
-        float minY = 40f;
+        float minY = 34f;
         cy = drawSheetSection(px, cy, game.loc.t("hero.sec.attack"), SEC_ATTACK, SHEET_ATTACK, vals, shown, minY);
         cy = drawSheetSection(px, cy, game.loc.t("hero.sec.defense"), SEC_DEFENSE, SHEET_DEFENSE, vals, shown, minY);
         cy = drawSheetSection(px, cy, game.loc.t("hero.sec.other"), SEC_OTHER, SHEET_OTHER, vals, shown, minY);
         if (shown.isEmpty()) {
-            wrapped(batch, game.fonts.tiny, game.loc.t("hero.totalsEmpty"), px + 12f, 233f, PANEL_W - 24f, 11.5f,
+            wrapped(batch, game.fonts.tiny, game.loc.t("hero.totalsEmpty"), px + 12f, PANEL_HEAD_Y, PANEL_W - 24f, 11.5f,
                     tmp.set(0.68f, 0.64f, 0.64f, 0.92f), false);
         }
     }
@@ -2736,7 +2824,7 @@ public final class TreeScreen extends ScreenAdapter {
     private void drawSlotPreviewPanel(float px, int k) {
         boolean runes = k >= 2;
         String cur = slotIds()[k];
-        float cy = 233f;
+        float cy = PANEL_HEAD_Y;
         text(batch, game.fonts.small, game.loc.f(runes ? "slots.slotRune" : "slots.slotSpell", k + 1), px + 12f, cy,
                 tmp.set(0.88f, 0.78f, 0.58f, 0.95f), false);
         String nm = cur != null ? idName(cur) : game.loc.t("slots.empty");
@@ -2757,7 +2845,8 @@ public final class TreeScreen extends ScreenAdapter {
                     : game.loc.f("slots.mana1", Math.round(rn.manaCost));
             text(batch, game.fonts.small, mana, px + 12f, cy, tmp.set(0.96f, 0.88f, 0.68f, 0.96f), true);
         }
-        wrapList(game.fonts.tiny, game.loc.t(cur == null ? "hero.slotHoverHintEmpty" : "hero.slotHoverHint"), PANEL_W - 24f);
+        String hintKey = selectedSlot == k ? "hero.slotPickedHint" : (cur == null ? "hero.slotHoverHintEmpty" : "hero.slotHoverHint");
+        wrapList(game.fonts.tiny, game.loc.t(hintKey), PANEL_W - 24f);
         drawPanelFootHint(px, 23f);
     }
 
@@ -2767,7 +2856,7 @@ public final class TreeScreen extends ScreenAdapter {
         boolean runes = k >= 2;
         String[] ids = slotIds();
         String cur = ids[k];
-        float cy = 233f;
+        float cy = PANEL_HEAD_Y;
         text(batch, game.fonts.small, game.loc.f(runes ? "slots.slotRune" : "slots.slotSpell", k + 1), px + 12f, cy,
                 tmp.set(0.88f, 0.78f, 0.58f, 0.95f), false);
         // current spell / rune name: body type when it fits the panel, otherwise the small type
@@ -2776,11 +2865,11 @@ public final class TreeScreen extends ScreenAdapter {
         BitmapFont curFont = layout.width <= PANEL_W - 24f ? game.fonts.body : game.fonts.small;
         text(batch, curFont, curName, px + 12f, cy - 20f,
                 cur != null ? tmp.set(1f, 0.93f, 0.82f, 1f) : tmp.set(0.72f, 0.68f, 0.72f, 0.95f), true);
-        text(batch, game.fonts.tiny, game.loc.t("hero.slotPick"), px + 12f, 189f, tmp.set(0.74f, 0.7f, 0.64f, 0.92f), false);
+        text(batch, game.fonts.tiny, game.loc.t("hero.slotPick"), px + 12f, PANEL_HEAD_Y - 44f, tmp.set(0.74f, 0.7f, 0.64f, 0.92f), false);
         ArrayList<String> known = knownFor(runes);
         for (int i = 0; i < known.size() && i < 5; i++) drawSlotRow(i, known.get(i), cur);
         if (known.size() < 2) {
-            wrapped(batch, game.fonts.tiny, game.loc.t("hero.slotOnlyOne"), px + 12f, 60f, 180f, 11.5f,
+            wrapped(batch, game.fonts.tiny, game.loc.t("hero.slotOnlyOne"), px + 12f, 60f, PANEL_W - 24f, 11.5f,
                     tmp.set(0.62f, 0.58f, 0.62f, 0.9f), false);
         }
     }
@@ -2814,8 +2903,10 @@ public final class TreeScreen extends ScreenAdapter {
             tagW = layout.width;
         }
         String nm = idName(id);
+        float avail = r[2] - 25f - (tag != null ? tagW + 12f : 8f);
         layout.setText(game.fonts.small, nm);
-        BitmapFont f = layout.width <= r[2] - 25f - (tag != null ? tagW + 12f : 8f) ? game.fonts.small : game.fonts.tiny;
+        BitmapFont f = layout.width <= avail ? game.fonts.small : game.fonts.tiny;
+        nm = fitText(f, nm, avail);
         text(batch, f, nm, r[0] + 25f, f == game.fonts.small ? r[1] + 16f : r[1] + 15f,
                 hov ? tmp.set(1f, 0.94f, 0.78f, 1f) : tmp.set(0.93f, 0.89f, 0.83f, 0.96f), hov);
         if (tag != null) {
@@ -2827,11 +2918,11 @@ public final class TreeScreen extends ScreenAdapter {
     private void drawWeaponPanel(float px) {
         RunState run = game.run;
         Items.Def cur = Items.byId(Items.equippedWeapon(run));
-        float cy = 233f;
+        float cy = PANEL_HEAD_Y;
         text(batch, game.fonts.small, game.loc.t("weapon.panel.current"), px + 12f, cy, tmp.set(0.88f, 0.78f, 0.58f, 0.95f), false);
         text(batch, game.fonts.body, cur != null ? game.loc.t(cur.nameKey) : "?", px + 12f, cy - 19f, tmp.set(1f, 0.93f, 0.82f, 1f), true);
         if (cur != null) {
-            wrapped(batch, game.fonts.tiny, game.loc.t(cur.descKey), px + 12f, cy - 35f, 180f, 11.5f, tmp.set(0.72f, 0.68f, 0.7f, 0.92f), false);
+            wrapped(batch, game.fonts.tiny, game.loc.t(cur.descKey), px + 12f, cy - 35f, PANEL_W - 24f, 11.5f, tmp.set(0.72f, 0.68f, 0.7f, 0.92f), false);
         }
         text(batch, game.fonts.tiny, game.loc.t("weapon.panel.switch"), px + 12f, gearRowsTop() + 13f, tmp.set(0.86f, 0.76f, 0.56f, 0.95f), false);
         ArrayList<String> rows = weaponRows();
@@ -2841,7 +2932,7 @@ public final class TreeScreen extends ScreenAdapter {
 
     private void drawArmorPanel(float px, int slot) {
         RunState run = game.run;
-        float cy = 233f;
+        float cy = PANEL_HEAD_Y;
         text(batch, game.fonts.small, game.loc.f("hero.panel.armorSlot", game.loc.t("hero.armor." + Items.ARMOR_SLOT_IDS[slot])),
                 px + 12f, cy, tmp.set(0.88f, 0.78f, 0.58f, 0.95f), false);
         String eq = Items.equippedArmor(run, slot);
@@ -2851,18 +2942,18 @@ public final class TreeScreen extends ScreenAdapter {
         if (d != null) {
             float y = cy - 36f;
             if (d.effectKey != null) {
-                y = wrapped(batch, game.fonts.tiny, game.loc.t("hero.effectLine") + ": " + game.loc.t(d.effectKey), px + 12f, y, 180f, 11.5f,
+                y = wrapped(batch, game.fonts.tiny, game.loc.t("hero.effectLine") + ": " + game.loc.t(d.effectKey), px + 12f, y, PANEL_W - 24f, 11.5f,
                         tmp.set(1f, 0.86f, 0.56f, 0.96f), false);
             }
             for (int i = 0; i < d.stats.length && i < d.values.length; i++) {
-                if (y < 190f) break;
+                if (y < PANEL_HEAD_Y - 43f) break;
                 y = statLine(px + 12f, y, d.stats[i], d.values[i]);
             }
         }
         text(batch, game.fonts.tiny, game.loc.t("hero.panel.pick"), px + 12f, gearRowsTop() + 13f, tmp.set(0.86f, 0.76f, 0.56f, 0.95f), false);
         ArrayList<String> rows = armorRows(slot);
         if (rows.isEmpty()) {
-            wrapped(batch, game.fonts.tiny, game.loc.t("hero.panel.noArmor"), px + 12f, gearRowsTop() - 4f, 180f, 12f,
+            wrapped(batch, game.fonts.tiny, game.loc.t("hero.panel.noArmor"), px + 12f, gearRowsTop() - 4f, PANEL_W - 24f, 12f,
                     tmp.set(0.64f, 0.6f, 0.64f, 0.9f), false);
             return;
         }
@@ -2889,22 +2980,37 @@ public final class TreeScreen extends ScreenAdapter {
                 : (owned ? game.loc.t("hero.tag.inBag") : game.loc.t("hero.tag.notOwned"));
         layout.setText(game.fonts.tiny, tag);
         float tagW = layout.width;
-        // the name gets the room left of the state tag: small font when it fits, tiny otherwise
+        // the name gets the room left of the state tag: small font when it fits, tiny otherwise, then an ellipsis
         String name = game.loc.t(d.nameKey);
+        float avail = r[2] - 21f - tagW - 10f;
         layout.setText(game.fonts.small, name);
-        BitmapFont f = game.fonts.small;
-        if (21f + layout.width + 6f + tagW + 4f > r[2]) f = game.fonts.tiny;
-        text(batch, f, name, r[0] + 21f, r[1] + 14f,
+        BitmapFont f = layout.width <= avail ? game.fonts.small : game.fonts.tiny;
+        name = fitText(f, name, avail);
+        text(batch, f, name, r[0] + 21f, f == game.fonts.small ? r[1] + 14f : r[1] + 13f,
                 owned ? (hov ? tmp.set(1f, 0.94f, 0.78f, 1f) : tmp.set(0.93f, 0.89f, 0.83f, 0.96f)) : tmp.set(0.56f, 0.53f, 0.57f, 0.9f), owned && hov);
         Color tc = active ? tmp.set(1f, 0.86f, 0.56f, 0.95f) : (owned ? tmp.set(0.72f, 0.68f, 0.64f, 0.9f) : tmp.set(0.55f, 0.5f, 0.52f, 0.85f));
         text(batch, game.fonts.tiny, tag, r[0] + r[2] - 5f - tagW, r[1] + 14f, tc, false);
     }
 
-    /** Right panel: details of one bag / equipment item. */
-    private void drawItemPanel(float px, String id, boolean owned) {
+    /** Right panel card of an empty armour cell (or bare hands): what is missing and how to fill it. */
+    private void drawEmptyGearPanel(float px, int gear) {
+        float cy = PANEL_HEAD_Y;
+        String head = gear == 4 ? game.loc.t("hero.kind.weapon")
+                : game.loc.f("hero.panel.armorSlot", game.loc.t("hero.armor." + Items.ARMOR_SLOT_IDS[gear]));
+        text(batch, game.fonts.small, head, px + 12f, cy, tmp.set(0.88f, 0.78f, 0.58f, 0.95f), false);
+        String nm = game.loc.t(gear == 4 ? "item.hands.name" : "hero.emptySlot");
+        layout.setText(game.fonts.body, nm);
+        BitmapFont f = layout.width <= PANEL_W - 24f ? game.fonts.body : game.fonts.small;
+        text(batch, f, nm, px + 12f, cy - 20f, tmp.set(0.72f, 0.68f, 0.72f, 0.95f), true);
+        wrapped(batch, game.fonts.tiny, game.loc.t("hero.hint.emptyGear"), px + 12f, cy - 42f, PANEL_W - 24f, 11.5f,
+                tmp.set(0.78f, 0.74f, 0.72f, 0.95f), false);
+    }
+
+    /** Right panel: details of one bag / equipment item; {@code context} says how the item is reached. */
+    private void drawItemPanel(float px, String id, boolean owned, int context) {
         Items.Def d = Items.byId(id);
         if (d == null) return;
-        float cy = 233f;
+        float cy = PANEL_HEAD_Y;
         // long item names drop to the small type instead of running past the panel border
         String itemName = game.loc.t(d.nameKey);
         layout.setText(game.fonts.body, itemName);
@@ -2914,7 +3020,7 @@ public final class TreeScreen extends ScreenAdapter {
         text(batch, game.fonts.tiny, game.loc.t(kindKey), px + 12f, cy - 17f, tmp.set(0.82f, 0.74f, 0.6f, 0.95f), false);
         cy -= 32f;
         if (d.effectKey != null) {
-            cy = wrapped(batch, game.fonts.tiny, game.loc.t("hero.effectLine") + ": " + game.loc.t(d.effectKey), px + 12f, cy, 180f, 11.5f,
+            cy = wrapped(batch, game.fonts.tiny, game.loc.t("hero.effectLine") + ": " + game.loc.t(d.effectKey), px + 12f, cy, PANEL_W - 24f, 11.5f,
                     tmp.set(1f, 0.86f, 0.56f, 0.96f), false);
             cy -= 2f;
         }
@@ -2923,11 +3029,17 @@ public final class TreeScreen extends ScreenAdapter {
             cy = statLine(px + 12f, cy, d.stats[i], d.values[i]);
         }
         cy -= 3f;
-        wrapped(batch, game.fonts.tiny, game.loc.t(d.descKey), px + 12f, cy, 180f, 11.5f, tmp.set(0.72f, 0.68f, 0.7f, 0.92f), false);
+        wrapped(batch, game.fonts.tiny, game.loc.t(d.descKey), px + 12f, cy, PANEL_W - 24f, 11.5f, tmp.set(0.72f, 0.68f, 0.7f, 0.92f), false);
         // bottom hint / state
         String foot;
         boolean good = true;
-        if (d.weapon() || d.armor()) {
+        if (context == ITEM_FROM_CELL) {
+            foot = game.loc.t("hero.hint.openList");
+        } else if (context == ITEM_ROW_ACTIVE && d.armor()) {
+            foot = game.loc.t("hero.hint.unequip");
+        } else if (context == ITEM_ROW_ACTIVE) {
+            foot = game.loc.t("hero.hint.activeWeapon");
+        } else if (d.weapon() || d.armor()) {
             if (owned) foot = game.loc.t(d.weapon() ? "hero.hint.equipWeapon" : "hero.hint.equipArmor");
             else foot = game.loc.t("hero.weaponNotOwned");
         } else {
@@ -2976,16 +3088,16 @@ public final class TreeScreen extends ScreenAdapter {
 
     private void drawRootPanel(float px) {
         RunState run = game.run;
-        float cy = 233f;
+        float cy = PANEL_HEAD_Y;
         if (activeTab == TAB_WEAPON) {
             drawWeaponPanel(px);
             return;
         }
         text(batch, game.fonts.body, game.loc.t(def.rootNameKey), px + 12f, cy, tmp.set(1f, 0.9f, 0.66f, 1f), true);
-        cy = wrapped(batch, game.fonts.small, game.loc.t(def.rootDescKey), px + 12f, cy - 20f, 180f, 16f,
+        cy = wrapped(batch, game.fonts.small, game.loc.t(def.rootDescKey), px + 12f, cy - 20f, PANEL_W - 24f, 16f,
                 tmp.set(0.92f, 0.88f, 0.82f, 0.95f), false);
         cy -= 4f;
-        wrapped(batch, game.fonts.tiny, game.loc.t(def.summaryHintKey), px + 12f, cy, 180f, 12f,
+        wrapped(batch, game.fonts.tiny, game.loc.t(def.summaryHintKey), px + 12f, cy, PANEL_W - 24f, 12f,
                 tmp.set(0.62f, 0.59f, 0.64f, 0.9f), false);
     }
 
@@ -2996,7 +3108,7 @@ public final class TreeScreen extends ScreenAdapter {
         if (seal == null) return;
         int st = Seals.state(run, game.data, id);
         int status = sealStatus(id);
-        float cy = 233f;
+        float cy = PANEL_HEAD_Y;
         text(batch, game.fonts.body, game.loc.t(Teaching.nameKey(game.data, id)), px + 12f, cy, tmp.set(1f, 0.93f, 0.82f, 1f), true);
         String sub = game.loc.t(seal.rune ? "seal.kind.rune" : "seal.kind.spell") + " · " + game.loc.t("seal.difficulty") + " " + roman(seal.tier);
         Color sc = sealColor(id, ca);
@@ -3004,7 +3116,7 @@ public final class TreeScreen extends ScreenAdapter {
         // one of the four clear states: cannot cognize / can cognize / cognized / active in a battle slot
         drawSealStatePill(px + 12f, cy - 23f, status, game.loc.t(sealStateKey(status)));
         cy -= 43f;
-        cy = wrapped(batch, game.fonts.tiny, game.loc.t(Teaching.descKey(game.data, id)), px + 12f, cy, 180f, 11.5f,
+        cy = wrapped(batch, game.fonts.tiny, game.loc.t(Teaching.descKey(game.data, id)), px + 12f, cy, PANEL_W - 24f, 11.5f,
                 tmp.set(0.86f, 0.82f, 0.76f, 0.95f), false);
         cy -= 3f;
         SpellDef sp = Teaching.spellOrNull(game.data, id);
@@ -3020,7 +3132,7 @@ public final class TreeScreen extends ScreenAdapter {
         }
         if (st == Seals.ST_KNOWN) {
             if (status == SEAL_ST_KNOWN) {
-                wrapped(batch, game.fonts.tiny, game.loc.t("seal.state.hintSlot"), px + 12f, cy, 180f, 11.5f,
+                wrapped(batch, game.fonts.tiny, game.loc.t("seal.state.hintSlot"), px + 12f, cy, PANEL_W - 24f, 11.5f,
                         tmp.set(0.74f, 0.7f, 0.7f, 0.95f), false);
             }
             return;
@@ -3029,7 +3141,7 @@ public final class TreeScreen extends ScreenAdapter {
             if (canCognizeHere(id)) {
                 drawPanelButton(px, game.loc.t("seal.btn.cognize"), true, hoverButton, false, true);
             } else {
-                wrapped(batch, game.fonts.tiny, game.loc.t(seal.rune ? "seal.need.desk.rune" : "seal.need.desk.spell"), px + 12f, cy, 180f, 11.5f,
+                wrapped(batch, game.fonts.tiny, game.loc.t(seal.rune ? "seal.need.desk.rune" : "seal.need.desk.spell"), px + 12f, cy, PANEL_W - 24f, 11.5f,
                         tmp.set(0.76f, 0.72f, 0.68f, 0.95f), false);
                 drawPanelButton(px, game.loc.t("seal.btn.cognize"), false, false, false, false);
             }
@@ -3043,13 +3155,13 @@ public final class TreeScreen extends ScreenAdapter {
             msg = game.loc.f("seal.need.prev", pre == null ? "?" : game.loc.t(Teaching.nameKey(game.data, pre)));
         } else if (Seals.NEED_DARK.equals(need)) msg = game.loc.f("seal.need.dark", seal.darkCost, run.darkOrbs);
         else msg = game.loc.t("seal.need.unknown");
-        wrapped(batch, game.fonts.small, msg, px + 12f, cy, 180f, 15f, tmp.set(BAD.r, BAD.g, BAD.b, 1f), false);
+        wrapped(batch, game.fonts.small, msg, px + 12f, cy, PANEL_W - 24f, 15f, tmp.set(BAD.r, BAD.g, BAD.b, 1f), false);
     }
 
     /** Totals of the active tree, grouped by branch (each branch caption in its own colour). */
     private void drawTreeTotals(float px) {
         RunState run = game.run;
-        float cy = 233f;
+        float cy = PANEL_HEAD_Y;
         text(batch, game.fonts.small, game.loc.t(def.summaryKey), px + 12f, cy, tmp.set(0.88f, 0.78f, 0.58f, 0.95f), false);
         cy -= 19f;
         // values: the core tree sums PlayerMods (tree + socketed sigils); weapon / rune trees their own totals
@@ -3090,11 +3202,11 @@ public final class TreeScreen extends ScreenAdapter {
         RunState run = game.run;
         boolean socketOpened = n.socket && TreeDef.level(levels, n.id) >= 1;
         SigilData sig = socketOpened ? CoreTree.socketed(run, n.id) : null;
-        text(batch, game.fonts.body, game.loc.t(n.nameKey), px + 12f, 233f, tmp.set(1f, 0.93f, 0.82f, 1f), true);
+        text(batch, game.fonts.body, game.loc.t(n.nameKey), px + 12f, PANEL_HEAD_Y, tmp.set(1f, 0.93f, 0.82f, 1f), true);
         Color bc = branchColors[n.branch];
         String sub = game.loc.t(def.branchNameKeys[n.branch]) + " · "
                 + (n.socket ? game.loc.t("tree.socketType") : game.loc.f("tree.level", TreeDef.level(levels, n.id), n.maxLevel));
-        text(batch, game.fonts.tiny, sub, px + 12f, 217f, tmp.set(bc.r * 0.92f, bc.g * 0.92f, bc.b * 0.92f, 0.95f), false);
+        text(batch, game.fonts.tiny, sub, px + 12f, PANEL_HEAD_Y - 16f, tmp.set(bc.r * 0.92f, bc.g * 0.92f, bc.b * 0.92f, 0.95f), false);
 
         if (socketOpened) {
             if (sig != null) drawSocketCard(px, sig);
@@ -3102,7 +3214,7 @@ public final class TreeScreen extends ScreenAdapter {
             return;
         }
 
-        float cy = wrapped(batch, game.fonts.small, game.loc.t(n.descKey), px + 12f, 199f, 180f, 16f,
+        float cy = wrapped(batch, game.fonts.small, game.loc.t(n.descKey), px + 12f, PANEL_HEAD_Y - 34f, PANEL_W - 24f, 16f,
                 tmp.set(0.93f, 0.89f, 0.83f, 0.96f), false);
         if (!n.socket) {
             int lvl = TreeDef.level(levels, n.id);
@@ -3128,7 +3240,7 @@ public final class TreeScreen extends ScreenAdapter {
             cy -= 1f;
             TreeDef.Node p = def.node(n.parent);
             String req = game.loc.f("tree.need", p != null ? game.loc.t(p.nameKey) : "?", n.parentLevel);
-            wrapped(batch, game.fonts.small, req, px + 12f, cy, 180f, 15f, tmp.set(0.96f, 0.6f, 0.48f, 1f), false);
+            wrapped(batch, game.fonts.small, req, px + 12f, cy, PANEL_W - 24f, 15f, tmp.set(0.96f, 0.6f, 0.48f, 1f), false);
         }
         drawActionButton(px, n);
     }
@@ -3226,10 +3338,10 @@ public final class TreeScreen extends ScreenAdapter {
 
     private void drawSocketEmpty(float px, TreeDef.Node n) {
         RunState run = game.run;
-        text(batch, game.fonts.small, game.loc.t("tree.freeSigils"), px + 12f, 199f, tmp.set(0.88f, 0.78f, 0.58f, 0.95f), false);
+        text(batch, game.fonts.small, game.loc.t("tree.freeSigils"), px + 12f, PANEL_HEAD_Y - 34f, tmp.set(0.88f, 0.78f, 0.58f, 0.95f), false);
         ArrayList<SigilData> free = CoreTree.freeSigils(run);
         if (free.isEmpty()) {
-            wrapped(batch, game.fonts.small, game.loc.t("tree.noFreeSigils"), px + 12f, 180f, 180f, 16f,
+            wrapped(batch, game.fonts.small, game.loc.t("tree.noFreeSigils"), px + 12f, PANEL_HEAD_Y - 53f, PANEL_W - 24f, 16f,
                     tmp.set(0.74f, 0.7f, 0.72f, 0.92f), false);
             return;
         }
@@ -3253,14 +3365,14 @@ public final class TreeScreen extends ScreenAdapter {
 
     private void drawSocketCard(float px, SigilData s) {
         Color gc = GRADE_COL[Math.max(0, Math.min(4, s.grade()))];
-        float gx = px + 12f, gy = 165f, gs = 38f;
+        float gx = px + 12f, gy = PANEL_HEAD_Y - 68f, gs = 38f;
         Draw.rect(batch, game.art.white, gx, gy, gs, gs, tmp.set(0.04f, 0.035f, 0.06f, 0.95f));
         Draw.frame(batch, game.art.white, gx, gy, gs, gs, 1f, tmp.set(gc.r, gc.g, gc.b, 0.55f));
         drawMiniGlyph(s.glyph, gx + 6f, gy + 6f, gs - 12f, tmp.set(gc.r, gc.g, gc.b, 0.98f),
                 tmp2.set(Math.min(1f, gc.r + 0.22f), Math.min(1f, gc.g + 0.22f), Math.min(1f, gc.b + 0.22f), 1f));
-        float cy = wrapped(batch, game.fonts.small, sigilName(s), px + 58f, 203f, 134f, 15f, tmp.set(1f, 0.93f, 0.82f, 1f), true);
+        float cy = wrapped(batch, game.fonts.small, sigilName(s), px + 58f, PANEL_HEAD_Y - 30f, PANEL_W - 70f, 15f, tmp.set(1f, 0.93f, 0.82f, 1f), true);
         text(batch, game.fonts.tiny, game.loc.t("forge.grade." + s.grade()) + " · " + s.score, px + 58f, cy, tmp.set(gc.r, gc.g, gc.b, 0.95f), false);
-        float sy = 155f;
+        float sy = PANEL_HEAD_Y - 78f;
         for (int i = 0; i < SigilForms.STAT_COUNT; i++) {
             int v = s.stat(i);
             if (v == 0) continue;
@@ -3268,7 +3380,7 @@ public final class TreeScreen extends ScreenAdapter {
             sy -= 13f;
         }
         sy -= 2f;
-        wrapped(batch, game.fonts.tiny, game.loc.t("tree.socketActive"), px + 12f, sy, 180f, 13f, tmp.set(0.64f, 0.6f, 0.64f, 0.9f), false);
+        wrapped(batch, game.fonts.tiny, game.loc.t("tree.socketActive"), px + 12f, sy, PANEL_W - 24f, 13f, tmp.set(0.64f, 0.6f, 0.64f, 0.9f), false);
         drawPanelButton(px, game.loc.t("tree.btn.unsocket"), true, hoverButton, false, false);
     }
 

@@ -865,5 +865,11 @@
   "hero.enchTitle": "Зачарования",
   "hero.enchNone": "Брони пока нет — надень вещь.",
   "hero.slotHoverHint": "Клик — выбрать слот и поменять.",
-  "hero.slotHoverHintEmpty": "Клик — выбрать слот и поставить заклинание или руну."
+  "hero.slotHoverHintEmpty": "Клик — выбрать слот и поставить заклинание или руну.",
+  "hero.emptySlot": "Пусто",
+  "hero.hint.openList": "Клик — открыть список и выбрать.",
+  "hero.hint.emptyGear": "Клик — выбрать вещь из сумки или снятых.",
+  "hero.hint.unequip": "Клик — снять в сумку.",
+  "hero.hint.activeWeapon": "Уже в руках — выбери другое оружие в списке.",
+  "hero.slotPickedHint": "Слот выбран — список выученного откроется в этой панели."
 }

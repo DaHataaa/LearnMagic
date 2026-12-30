@@ -339,11 +339,16 @@ public final class ShopScreen extends ScreenAdapter {
         batch.setColor(Color.WHITE);
 
         // header
-        float trayLeft = contentX() + contentW() - 4f - OrbTray.width(game.fonts, game.loc, game.data, game.run, true, true);
-        ctext(batch, game.fonts.title, game.loc.t("shop.title"), (190f + trayLeft) * 0.5f, 346f, tmp.set(1f, 0.86f, 0.56f, 1f), true);
+        // title in the middle; it slides left if it would touch the orb tray in the top-right corner
+        String title = game.loc.t("shop.title");
+        layout.setText(game.fonts.title, title);
+        float trayLeft = viewWidth - 8f - OrbTray.width(game.data, game.run);
+        float titleCx = cx();
+        if (titleCx + layout.width * 0.5f > trayLeft - 8f) titleCx = trayLeft - 8f - layout.width * 0.5f;
+        ctext(batch, game.fonts.title, title, titleCx, 346f, tmp.set(1f, 0.86f, 0.56f, 1f), true);
         drawBack();
         drawTabs();
-        drawOrbSummary(batch, contentX() + contentW() - 4f, 350f);
+        drawOrbSummary(batch);
 
         // grid panel behind the cards
         int rows = (currentList().size() + 1) / 2;
@@ -397,9 +402,9 @@ public final class ShopScreen extends ScreenAdapter {
         }
     }
 
-    /** Orb tray in the top-right corner: the same tray as the HUD / hero window, with tiny orb captions. */
-    private void drawOrbSummary(SpriteBatch batch, float rightX, float topY) {
-        OrbTray.draw(batch, game.art, game.fonts, game.loc, game.data, game.run, game.run.elementId, rightX, topY, wallTime, true, true);
+    /** Orb tray in the top-right corner of the window: exactly the HUD tray of the battle scenes. */
+    private void drawOrbSummary(SpriteBatch batch) {
+        OrbTray.draw(batch, game.art, game.fonts, game.loc, game.data, game.run, game.run.elementId, viewWidth - 8f, 352f, wallTime, mouseX, mouseY);
     }
 
     /** One short line of an item's bonuses, e.g. "Урон +6% · Каст +5%". */

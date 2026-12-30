@@ -182,12 +182,17 @@ public final class DesktopLauncher {
                 try {
                     String[] tp = part.trim().split(":");
                     String[] xy = tp[1].split(",");
-                    parsed.add(new float[]{Float.parseFloat(tp[0].trim()), Float.parseFloat(xy[0].trim()), Float.parseFloat(xy[1].trim())});
+                    String ts = tp[0].trim();
+                    // "m" prefix: only move the cursor there (hover check), do not click
+                    boolean moveOnly = ts.startsWith("m");
+                    if (moveOnly) ts = ts.substring(1);
+                    float tv = Float.parseFloat(ts);
+                    parsed.add(new float[]{moveOnly ? -tv : tv, Float.parseFloat(xy[0].trim()), Float.parseFloat(xy[1].trim())});
                 } catch (RuntimeException e) {
                     System.out.println("Bad --clicks entry: " + part);
                 }
             }
-            parsed.sort((a, b) -> Float.compare(a[0], b[0]));
+            parsed.sort((a, b) -> Float.compare(Math.abs(a[0]), Math.abs(b[0])));
             opt.devClickTimes = new float[parsed.size()];
             opt.devClickX = new float[parsed.size()];
             opt.devClickY = new float[parsed.size()];

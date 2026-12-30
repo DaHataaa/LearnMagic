@@ -393,19 +393,35 @@ ORB_SPHERE_BASE_B = [
     "....OOOO....",
     "............",
 ]
+# The orb of power is LIGHT and has its own silhouette: a radiant four-point star with a
+# white-gold core (no other orb is a sphere-star), twinkling between two ray lengths.
 ORB_POWER_BASE = [
     "............",
-    "....OOOO....",
-    "...OffffO...",
-    "..OfYYYffO..",
-    "..OfYWWYfO..",
-    ".OffYWWYYfO.",
-    ".OffYYYYffO.",
-    ".OffffYYFFO.",
-    "..OFffFFRO..",
-    "...OFFFRO...",
-    "....OOOO....",
+    ".....OO.....",
+    "....OYYO....",
+    "..O.OYWO.O..",
+    "..OOYWWYOO..",
+    ".OYYWWWWYYO.",
+    "OOYWWWWWWYOO",
+    ".OYYWWWWYYO.",
+    "..OOYWWYOO..",
+    "..O.OYWO.O..",
+    "....OYYO....",
+    ".....OO.....",
+]
+ORB_POWER_BASE_B = [
     "............",
+    "....OYYO....",
+    "....OYYO....",
+    ".O..OYWO..O.",
+    "..OOYWWYOO..",
+    ".OYYWWWWYYO.",
+    "OOYWWWWWWYOO",
+    ".OYYWWWWYYO.",
+    "..OOYWWYOO..",
+    ".O..OYWO..O.",
+    "....OYYO....",
+    "....OYYO....",
 ]
 # The corrupted dark orb: blackened rim, violet body, a bright magenta/violet
 # crack running from the upper right down across the sphere, and a pale glint
@@ -434,10 +450,10 @@ _ELEMENT_SPARKS = [
 ORB_SPARKS = {k: _ELEMENT_SPARKS for k in ("fire", "water", "earth", "air")}
 # light sparks around the orb of power: white / pale gold motes
 ORB_SPARKS["power"] = [
-    [(2, 1, "W"), (10, 3, "f"), (9, 10, "Y"), (1, 8, "f")],
-    [(1, 3, "Y"), (10, 5, "W"), (8, 11, "f"), (3, 9, "Y")],
-    [(3, 0, "f"), (11, 4, "W"), (9, 9, "Y"), (0, 7, "f")],
-    [(1, 1, "W"), (9, 4, "Y"), (10, 10, "f"), (2, 9, "Y")],
+    [(0, 1, "W"), (11, 2, "Y"), (10, 11, "W"), (1, 10, "Y")],
+    [(2, 0, "Y"), (11, 5, "W"), (8, 11, "Y"), (0, 6, "W")],
+    [(0, 4, "Y"), (10, 0, "W"), (11, 8, "Y"), (2, 11, "W")],
+    [(3, 1, "W"), (11, 3, "Y"), (7, 11, "W"), (0, 8, "Y")],
 ]
 # corrupted motes around the dark orb: dull violet with a couple of magenta embers
 ORB_SPARKS["dark"] = [
@@ -467,7 +483,7 @@ ORB_PROJ_PALETTES = {
 def orb_frame(kind: str, i: int):
     pal = ORB_PALETTES[kind]
     if kind == "power":
-        base = ORB_POWER_BASE
+        base = ORB_POWER_BASE if i % 2 == 0 else ORB_POWER_BASE_B
     elif kind == "dark":
         base = ORB_DARK_BASE
     else:
