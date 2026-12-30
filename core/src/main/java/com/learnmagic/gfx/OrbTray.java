@@ -114,8 +114,14 @@ public final class OrbTray {
         float oy = Math.round(topY - oh);
         float rowTop = topY; // the orb row always sits at the top of the tray, exactly like the HUD
 
-        Draw.rect(batch, art.white, ox, oy, ow, oh, TMP.set(0.06f, 0.048f, 0.08f, 0.5f));
-        Draw.frame(batch, art.white, ox, oy, ow, oh, 1f, TMP.set(0.65f, 0.52f, 0.42f, 0.24f));
+        if (captions) {
+            // windows: a slightly darker plate with a warm frame so the tray reads as one block inside the panel
+            Draw.rect(batch, art.white, ox, oy, ow, oh, TMP.set(0.035f, 0.03f, 0.052f, 0.96f));
+            Draw.frame(batch, art.white, ox, oy, ow, oh, 1f, TMP.set(0.9f, 0.72f, 0.46f, 0.32f));
+        } else {
+            Draw.rect(batch, art.white, ox, oy, ow, oh, TMP.set(0.06f, 0.048f, 0.08f, 0.5f));
+            Draw.frame(batch, art.white, ox, oy, ow, oh, 1f, TMP.set(0.65f, 0.52f, 0.42f, 0.24f));
+        }
 
         int frame = (int) (time * 6f);
         float iconY = rowTop - 16f;
@@ -175,9 +181,17 @@ public final class OrbTray {
                 PixelText.draw(batch, LAYOUT, fonts.tiny, sep, x, y, TMP.set(0.55f, 0.5f, 0.48f, 0.9f), false);
                 x += sepW;
             }
-            Color c = kind == DARK ? TMP.set(0.82f, 0.66f, 0.92f, 0.95f)
-                    : (kind == POWER ? TMP.set(0.94f, 0.86f, 0.68f, 0.95f)
-                    : (own ? TMP.set(1f, 0.9f, 0.62f, 1f) : TMP.set(0.7f, 0.66f, 0.62f, 0.95f)));
+            // each orb name is written in the colour of its own orb, so the legend needs no guessing
+            Color c;
+            if (kind == DARK) {
+                c = TMP.set(0.9f, 0.72f, 1f, 0.97f);
+            } else if (kind == POWER) {
+                c = TMP.set(1f, 0.95f, 0.8f, 0.97f);
+            } else {
+                Color ec = Colors.hex(data.elements.get(kind).color);
+                c = TMP.set(Math.min(1f, ec.r * 0.78f + 0.3f), Math.min(1f, ec.g * 0.78f + 0.3f), Math.min(1f, ec.b * 0.78f + 0.3f),
+                        own ? 1f : 0.94f);
+            }
             PixelText.draw(batch, LAYOUT, fonts.tiny, names[i - from], x, y, c, own);
             x += widths[i - from];
         }

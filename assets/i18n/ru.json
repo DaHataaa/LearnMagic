@@ -844,7 +844,7 @@
   "hero.stats": "Характеристики",
   "hero.stat.pace": "Скорость",
   "hero.enchantHint": "Мини-слот под бронёй — её зачарование (эффект вещи).",
-  "tree.panHint": "Дерево двигается мышью (перетащи) или WASD / стрелками",
+  "tree.panHint": "Тяни мышью или двигай WASD / стрелками",
   "hero.stat.projSpeed": "Снаряды",
   "hero.stat.knockback": "Отброс",
   "hero.stat.quickDmg": "Быстр. каст",
@@ -853,5 +853,13 @@
   "tree.total.projSpeed": "Скорость снарядов",
   "tree.total.lanceSpeed": "Скорость копья",
   "tree.total.lanceLife": "Дальность копья",
-  "hero.stat.chargedDmg": "Заряд"
+  "hero.stat.chargedDmg": "Заряд",
+  "hero.sheet": "Сводка героя",
+  "hero.sec.attack": "Атака",
+  "hero.sec.defense": "Защита и ресурсы",
+  "hero.sec.other": "Прочее",
+  "hero.sheetHint": "Наведи или выбери вещь, слот или снаряжение — покажу подробности.",
+  "hero.statsEmpty": "Пока без бонусов: вкладывай орбы в древа и надевай снаряжение.",
+  "hero.statsHint": "Полная сводка — в панели справа.",
+  "tree.moreStats": "+ ещё {0}"
 }

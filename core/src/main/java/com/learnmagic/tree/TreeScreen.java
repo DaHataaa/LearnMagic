@@ -80,7 +80,7 @@ public final class TreeScreen extends ScreenAdapter {
     private static final float PANEL_W = 204f, PANEL_Y = 12f, PANEL_H = 336f;
     private static final float BACK_X = 8f, BACK_Y = 326f, BACK_W = 68f, BACK_H = 24f;
     private static final float TAB_Y = 326f, TAB_H = 24f, TAB_MAX_W = 86f, TAB_GAP = 2f;
-    private static final float NODE_R = 15f, ROOT_R = 19f, ROOT_Y = 23f, TIER_STEP = 61f;
+    private static final float NODE_R = 15f, ROOT_R = 19f, ROOT_Y = 25f, TIER_STEP = 60f;
     /** Seal shelf under the tabs: square seal tablets (seals are knowledge, never tree upgrades). */
     private static final float SEAL_Y = 311f, SEAL_SZ = 24f, SEAL_GAP = 44f, SEAL_X0 = 24f;
     private static final float TREE_TOP = 297f, TREE_BOTTOM = 44f;
@@ -99,6 +99,9 @@ public final class TreeScreen extends ScreenAdapter {
     private static final Color DARK_ORB = Colors.hex(OrbCrafting.DARK_HEX);
     private static final Color MANA_COLOR = Colors.hex("#4aa8f5");
     private static final Color GOOD = Colors.hex("#d1ee9e");
+    private static final Color SEC_ATTACK = Colors.hex("#ffb266");
+    private static final Color SEC_DEFENSE = Colors.hex("#b8d98a");
+    private static final Color SEC_OTHER = Colors.hex("#cbb8ea");
     private static final Color BAD = Colors.hex("#f58a70");
     private static final Color[] GRADE_COL = {
             Colors.hex("#d0705c"), Colors.hex("#b79a7c"), Colors.hex("#d9b56a"), Colors.hex("#f0c05a"), Colors.hex("#ffe6a0")
@@ -1713,7 +1716,7 @@ public final class TreeScreen extends ScreenAdapter {
         int ix = Math.round(x) - TreeIcons.SIZE / 2, iy = Math.round(y) - TreeIcons.SIZE / 2;
         TreeIcons.draw(batch, game.art.white, icon, ix, iy, ca.set(1f, 0.84f, 0.52f, 1f), cb.set(1f, 0.97f, 0.86f, 1f));
         if (hovered) Draw.pixelCircle(batch, game.art.white, x, y, R + 2.5f, 1, tmp.set(1f, 0.93f, 0.8f, 0.55f));
-        if (selected) selectionRing(x, y, R + 5f);
+        if (selected) selectionRing(x, y, R + 2f);
         // name: always to the right of the medallion (leaves the bottom strip free for the seal belt)
         if (activeTab == TAB_WEAPON) {
             BitmapFont nf = rootNameFont();
@@ -1760,7 +1763,7 @@ public final class TreeScreen extends ScreenAdapter {
         return inner + 8f;
     }
 
-    /** Small price tag hanging right under a medallion: in-game orb sprites with counts, one level's price. */
+    /** Price tag tucked over the bottom edge of a medallion: in-game orb sprites with counts, one level's price. */
     private void drawNodeCostTag(RunState run, TreeDef.Node n, float x, float y, float R, boolean dim, boolean owned) {
         int[] v = TreeDef.costVector(run, n);
         int[] kinds = new int[5];
@@ -1790,15 +1793,13 @@ public final class TreeScreen extends ScreenAdapter {
         float x0 = Math.round(x - w * 0.5f);
         // keep the tag on screen even when the outer column is dragged towards the panel
         x0 = Math.max(treeLeft() + 2f, Math.min(panelX() - 2f - w, x0));
-        float y0 = Math.round(y - R - 1f - h);
-        Draw.rect(batch, game.art.white, x0, y0, w, h, tmp.set(0.055f, 0.045f, 0.07f, dim ? 0.8f : 0.94f));
+        float y0 = Math.round(y - R + 2f - h);
+        Draw.rect(batch, game.art.white, x0, y0, w, h, tmp.set(0.055f, 0.045f, 0.07f, dim ? 0.82f : 0.96f));
         Color border;
-        if (dim) border = tmp.set(0.42f, 0.38f, 0.42f, 0.42f);
-        else if (owned) border = tmp.set(branchColors[n.branch].r, branchColors[n.branch].g, branchColors[n.branch].b, 0.8f);
-        else border = tmp.set(1f, 0.82f, 0.46f, 0.62f);
+        if (dim) border = tmp.set(0.42f, 0.38f, 0.42f, 0.45f);
+        else if (owned) border = tmp.set(branchColors[n.branch].r, branchColors[n.branch].g, branchColors[n.branch].b, 0.82f);
+        else border = tmp.set(1f, 0.82f, 0.46f, 0.66f);
         Draw.frame(batch, game.art.white, x0, y0, w, h, 1f, border);
-        // a tiny stem that ties the tag to the medallion right above it
-        Draw.rect(batch, game.art.white, Math.round(x) - 1f, y0 + h, 2f, 2f, dim ? tmp.set(0.42f, 0.38f, 0.42f, 0.55f) : tmp.set(1f, 0.82f, 0.46f, 0.75f));
         float cxp = x0 + 3.5f;
         float a = dim ? 0.72f : 1f;
         float cy = y0 + h * 0.5f;
@@ -1891,11 +1892,11 @@ public final class TreeScreen extends ScreenAdapter {
             TreeIcons.draw(batch, game.art.white, n.icon, bxI, byI, iconCol, iconHi);
         }
 
-        // level pips sit inside the bottom of the medallion (gold when maxed, branch colour while growing)
+        // level pips sit inside the top of the medallion (gold when maxed, branch colour while growing)
         int pipW = 4, pipGap = 2;
         int total = n.maxLevel * pipW + (n.maxLevel - 1) * pipGap;
         int sx = Math.round(x - total * 0.5f);
-        int py = Math.round(y - R + 6f);
+        int py = Math.round(y + R - 8f);
         for (int i = 0; i < n.maxLevel; i++) {
             boolean filled = i < lvl;
             Color pc = filled ? (maxed ? GOLD_HI : tmp.set(Math.min(1f, bc.r + 0.12f), Math.min(1f, bc.g + 0.12f), Math.min(1f, bc.b + 0.12f), 1f))
@@ -1903,13 +1904,18 @@ public final class TreeScreen extends ScreenAdapter {
             Draw.rect(batch, game.art.white, sx + i * (pipW + pipGap), py, pipW, 3f, pc);
         }
 
-        // name right above the medallion (kept inside the tree strip, even for the outer columns)
-        layout.setText(game.fonts.tiny, game.loc.t(n.nameKey));
+        // hover / selection rings go under the caption and the price tag, so they never cut through them
+        if (hovered) Draw.pixelCircle(batch, game.art.white, x, y, R + 2.5f, 1, tmp.set(1f, 0.93f, 0.8f, 0.55f));
+        if (selected) selectionRing(x, y, R + 2f);
+
+        // name right above the medallion (kept on screen, even for the outer columns or a panned tree)
+        String nodeName = game.loc.t(n.nameKey);
+        layout.setText(game.fonts.tiny, nodeName);
         float half = layout.width * 0.5f;
         float lx = Math.max(treeLeft() + half + 1f, Math.min(panelX() - 2f - half, x));
-        text(batch, game.fonts.tiny, game.loc.t(n.nameKey), Math.round(lx - half), y + R + 12f, labelCol, owned || unlocked);
+        text(batch, game.fonts.tiny, nodeName, Math.round(lx - half), y + R + 15f, labelCol, owned || unlocked);
 
-        // price tag hanging directly under the medallion (nothing to pay when maxed)
+        // price tag tucked over the bottom edge of the medallion (nothing to pay when maxed)
         if (!maxed) drawNodeCostTag(run, n, x, y, R, !unlocked, owned);
 
         // "you can buy / place here" badge (right shoulder of the medallion)
@@ -1917,7 +1923,7 @@ public final class TreeScreen extends ScreenAdapter {
         if (!owned && unlocked) showPlus = TreeDef.canBuy(run, levels, n) == TreeDef.RESULT_OK;
         else if (n.socket && owned && sig == null) showPlus = !CoreTree.freeSigils(run).isEmpty();
         if (showPlus) {
-            float bx = x + R * 0.82f, by = y + R * 0.42f;
+            float bx = x + R * 0.86f, by = y + R * 0.3f;
             float bp = 0.7f + 0.3f * pulse;
             Draw.filledCircle(batch, game.art.white, bx, by, 6.5f, tmp.set(0.06f, 0.05f, 0.07f, 0.96f));
             Draw.pixelCircle(batch, game.art.white, bx, by, 6f, 1, tmp.set(1f, 0.84f, 0.5f, 0.55f + 0.45f * bp));
@@ -1925,9 +1931,6 @@ public final class TreeScreen extends ScreenAdapter {
             Draw.rect(batch, game.art.white, ix - 2, iy, 5f, 1f, tmp.set(1f, 0.93f, 0.74f, 1f));
             Draw.rect(batch, game.art.white, ix, iy - 2, 1f, 5f, tmp.set(1f, 0.93f, 0.74f, 1f));
         }
-
-        if (hovered) Draw.pixelCircle(batch, game.art.white, x, y, R + 2.5f, 1, tmp.set(1f, 0.93f, 0.8f, 0.55f));
-        if (selected) selectionRing(x, y, R + 5f);
     }
 
     /** Seal status: locked, available (can be cognized but not yet), known (cognized) or active in a battle slot. */
@@ -2140,6 +2143,7 @@ public final class TreeScreen extends ScreenAdapter {
         statBar(ax + 6f, top - 47f, aw - 12f, game.loc.t("hero.hp"), Math.round(maxHp), 1f, Colors.HP);
         statBar(ax + 6f, top - 81f, aw - 12f, game.loc.t("hero.mp"), Math.round(maxMp), 1f, MANA_COLOR);
         float sy = top - 100f;
+        float sy0 = sy;
         sy = drawHeroStat(ax + 6f, aw - 12f, sy, CoreTree.ST_DAMAGE, mods);
         sy = drawHeroStat(ax + 6f, aw - 12f, sy, CoreTree.ST_RADIUS, mods);
         sy = drawHeroStat(ax + 6f, aw - 12f, sy, CoreTree.ST_CAST, mods);
@@ -2147,42 +2151,14 @@ public final class TreeScreen extends ScreenAdapter {
         sy = drawHeroStat(ax + 6f, aw - 12f, sy, PlayerMods.ST_GUARD, mods);
         sy = drawHeroStat(ax + 6f, aw - 12f, sy, PlayerMods.ST_PACE, mods);
         sy = drawHeroStat(ax + 6f, aw - 12f, sy, CoreTree.ST_REGEN, mods);
-        // other modifiers the build has (weapon / armour / trees): listed while there is room
-        ArrayList<String> extra = new ArrayList<>();
-        for (String id : WeaponTree.STAT_IDS) extra.add(id);
-        for (String id : PlayerMods.GEAR_STAT_IDS) if (!extra.contains(id)) extra.add(id);
-        for (String id : extra) {
-            if (sy < 34f) break;
-            if (showExtraStatLine(id, ax + 6f, aw - 12f, sy, mods)) sy -= 13f;
+        if (sy == sy0) {
+            // no bonuses yet: explain what this column is for instead of leaving an empty card
+            sy = wrapped(batch, game.fonts.tiny, game.loc.t("hero.statsEmpty"), ax + 6f, sy + 1f, aw - 12f, 11f,
+                    tmp.set(0.64f, 0.6f, 0.64f, 0.92f), false);
         }
-    }
-
-    /** One tiny extra "label ..... value" line; false when the stat is zero or already shown among the core seven. */
-    private boolean showExtraStatLine(String statId, float x, float w, float y, PlayerMods mods) {
-        if (CoreTree.ST_DAMAGE.equals(statId) || CoreTree.ST_RADIUS.equals(statId) || CoreTree.ST_CAST.equals(statId)
-                || CoreTree.ST_MANA.equals(statId) || PlayerMods.ST_GUARD.equals(statId) || PlayerMods.ST_PACE.equals(statId)
-                || CoreTree.ST_REGEN.equals(statId) || CoreTree.ST_MAX_HP.equals(statId) || CoreTree.ST_MAX_MANA.equals(statId)) {
-            return false;
-        }
-        float v = mods.total(statId);
-        if (Math.round(v) == 0) return false;
-        String hk = "hero.stat." + statId;
-        String label = game.loc.t(hk);
-        if (label.equals(hk)) label = game.loc.t("tree.short." + statId);
-        String val = statText(statId, v);
-        layout.setText(game.fonts.tiny, val);
-        float vw = layout.width;
-        layout.setText(game.fonts.tiny, label);
-        if (layout.width + vw + 5f > w) {
-            // too long for the narrow stats column: try the descriptive label, otherwise skip the line
-            String alt = totalLabel(statId);
-            layout.setText(game.fonts.tiny, alt);
-            if (alt.equals(label) || layout.width + vw + 5f > w) return false;
-            label = alt;
-        }
-        text(batch, game.fonts.tiny, label, x, y, tmp.set(0.76f, 0.72f, 0.68f, 0.92f), false);
-        text(batch, game.fonts.tiny, val, x + w - vw, y, statTextColor(statId, v), false);
-        return true;
+        // the full breakdown by sections lives in the right panel: say so right under the stats
+        wrapped(batch, game.fonts.tiny, game.loc.t("hero.statsHint"), ax + 6f, sy - 3f, aw - 12f, 11f,
+                tmp.set(0.56f, 0.53f, 0.58f, 0.9f), false);
     }
 
     /** Centre column: the four battle slots, the weapon in hand and the bag. */
@@ -2652,32 +2628,69 @@ public final class TreeScreen extends ScreenAdapter {
         return Items.owns(game.run, id);
     }
 
-    /** Totals sheet of the whole build (hero card stats live in the tree/summary panel, this lists all modifiers). */
+    /** Sections of the hero's full sheet (summary tab, right panel). */
+    private static final String[] SHEET_ATTACK = {
+            CoreTree.ST_DAMAGE, CoreTree.ST_RADIUS, CoreTree.ST_CAST, WeaponTree.ST_QUICK_DMG, WeaponTree.ST_CHARGED_DMG,
+            WeaponTree.ST_PROJ_SPEED, WeaponTree.ST_PIERCE, WeaponTree.ST_SECOND_BOLT, WeaponTree.ST_EXPL_RADIUS,
+            WeaponTree.ST_BLAST_RADIUS, WeaponTree.ST_BLAST_RANGE, WeaponTree.ST_SECOND_BLAST, WeaponTree.ST_KNOCKBACK,
+            CoreTree.ST_BURN};
+    private static final String[] SHEET_DEFENSE = {CoreTree.ST_MAX_HP, CoreTree.ST_MAX_MANA, PlayerMods.ST_GUARD, CoreTree.ST_REGEN};
+    private static final String[] SHEET_OTHER = {CoreTree.ST_MANA, WeaponTree.ST_CAST_ECO, PlayerMods.ST_PACE, WeaponTree.ST_DASH};
+
+    /**
+     * One section of a stat sheet: coloured caption + thin line, then one row per non-zero stat
+     * ("name ..... value"). Sections without a single non-zero stat are skipped entirely.
+     * Returns the next y; {@code shown} collects the printed stat ids.
+     */
+    private float drawSheetSection(float px, float y, String title, Color titleCol, String[] statIds,
+                                   Map<String, Float> values, java.util.HashSet<String> shown, float minY) {
+        ArrayList<String> ids = new ArrayList<>();
+        for (String id : statIds) {
+            if (shown.contains(id)) continue;
+            float v = values.containsKey(id) ? values.get(id) : 0f;
+            if (Math.round(v) == 0) continue;
+            ids.add(id);
+        }
+        if (ids.isEmpty() || y < minY) return y;
+        text(batch, game.fonts.small, title, px + 12f, y, titleCol, false);
+        Draw.rect(batch, game.art.white, px + 12f, y - 14f, PANEL_W - 24f, 1f, tmp.set(titleCol.r, titleCol.g, titleCol.b, 0.3f));
+        y -= 22f;
+        for (int i = 0; i < ids.size(); i++) {
+            if (y < minY) {
+                text(batch, game.fonts.tiny, game.loc.f("tree.moreStats", ids.size() - i), px + 12f, Math.max(minY, y),
+                        tmp.set(0.62f, 0.58f, 0.6f, 0.9f), false);
+                y -= 12f;
+                break;
+            }
+            String id = ids.get(i);
+            shown.add(id);
+            float v = values.get(id);
+            text(batch, game.fonts.tiny, totalLabel(id), px + 12f, y, tmp.set(0.84f, 0.8f, 0.74f, 0.96f), false);
+            String val = statText(id, v);
+            layout.setText(game.fonts.tiny, val);
+            text(batch, game.fonts.tiny, val, px + PANEL_W - 12f - layout.width, y, statTextColor(id, v), false);
+            y -= 12f;
+        }
+        return y - 5f;
+    }
+
+    /** Full sheet of the hero (summary tab, right panel): attack, defence & resources, other modifiers. */
     private void drawTotalsPanel(float px) {
         RunState run = game.run;
         PlayerMods mods = PlayerMods.compute(run);
         float cy = 233f;
-        text(batch, game.fonts.small, game.loc.t("hero.totals"), px + 12f, cy, tmp.set(0.88f, 0.78f, 0.58f, 0.95f), false);
-        cy -= 17f;
-        int shown = 0;
-        ArrayList<String> ids = new ArrayList<>();
-        for (String s : CoreTree.STAT_IDS) ids.add(s);
-        for (String s : WeaponTree.STAT_IDS) ids.add(s);
-        for (String s : PlayerMods.GEAR_STAT_IDS) ids.add(s);
-        for (String id : ids) {
-            float v = mods.total(id);
-            if (Math.round(v) == 0) continue;
-            if (cy < 26f || shown >= 15) break;
-            text(batch, game.fonts.tiny, totalLabel(id), px + 12f, cy, tmp.set(0.8f, 0.76f, 0.72f, 0.94f), false);
-            String val = statText(id, v);
-            layout.setText(game.fonts.tiny, val);
-            text(batch, game.fonts.tiny, val, px + PANEL_W - 12f - layout.width, cy, statTextColor(id, v), true);
-            cy -= 13f;
-            shown++;
-        }
-        if (shown == 0) {
-            wrapped(batch, game.fonts.tiny, game.loc.t("hero.totalsEmpty"), px + 12f, cy, 180f, 12f,
-                    tmp.set(0.64f, 0.6f, 0.64f, 0.9f), false);
+        Map<String, Float> vals = new java.util.HashMap<>();
+        for (String id : SHEET_ATTACK) vals.put(id, mods.total(id));
+        for (String id : SHEET_DEFENSE) vals.put(id, mods.total(id));
+        for (String id : SHEET_OTHER) vals.put(id, mods.total(id));
+        java.util.HashSet<String> shown = new java.util.HashSet<>();
+        float minY = 40f;
+        cy = drawSheetSection(px, cy, game.loc.t("hero.sec.attack"), SEC_ATTACK, SHEET_ATTACK, vals, shown, minY);
+        cy = drawSheetSection(px, cy, game.loc.t("hero.sec.defense"), SEC_DEFENSE, SHEET_DEFENSE, vals, shown, minY);
+        cy = drawSheetSection(px, cy, game.loc.t("hero.sec.other"), SEC_OTHER, SHEET_OTHER, vals, shown, minY);
+        if (shown.isEmpty()) {
+            wrapped(batch, game.fonts.tiny, game.loc.t("hero.totalsEmpty"), px + 12f, 233f, PANEL_W - 24f, 11.5f,
+                    tmp.set(0.68f, 0.64f, 0.64f, 0.92f), false);
         }
     }
 
@@ -2966,57 +2979,49 @@ public final class TreeScreen extends ScreenAdapter {
         wrapped(batch, game.fonts.small, msg, px + 12f, cy, 180f, 15f, tmp.set(BAD.r, BAD.g, BAD.b, 1f), false);
     }
 
+    /** Totals of the active tree, grouped by branch (each branch caption in its own colour). */
     private void drawTreeTotals(float px) {
         RunState run = game.run;
         float cy = 233f;
         text(batch, game.fonts.small, game.loc.t(def.summaryKey), px + 12f, cy, tmp.set(0.88f, 0.78f, 0.58f, 0.95f), false);
-        if (def.sheetStatIds != null) {
-            Map<String, Float> totals = TreeDef.totals(def, levels);
-            cy -= 17f;
-            int shown = 0;
-            for (String id : def.sheetStatIds) {
-                float v = totals.containsKey(id) ? totals.get(id) : 0f;
-                if (Math.round(v) == 0) continue;
-                text(batch, game.fonts.tiny, totalLabel(id), px + 12f, cy, tmp.set(0.82f, 0.78f, 0.74f, 0.94f), false);
-                String val = statText(id, v);
-                layout.setText(game.fonts.tiny, val);
-                text(batch, game.fonts.tiny, val, px + PANEL_W - 12f - layout.width, cy, statTextColor(id, v), true);
-                cy -= 12.5f;
-                shown++;
-            }
-            if (shown == 0) {
-                wrapped(batch, game.fonts.tiny, game.loc.t(def.summaryHintKey), px + 12f, cy, 180f, 11.5f,
-                        tmp.set(0.62f, 0.59f, 0.64f, 0.9f), false);
-            } else if (activeTab == TAB_WEAPON) {
-                wrapped(batch, game.fonts.tiny, game.loc.t("weapon.sheet.extra"), px + 12f, cy - 3f, 180f, 11.5f,
-                        tmp.set(0.6f, 0.57f, 0.6f, 0.9f), false);
-            }
-            wrapped(batch, game.fonts.tiny, game.loc.t("tree.panHint"), px + 12f, 32f, PANEL_W - 24f, 11f,
-                    tmp.set(0.56f, 0.53f, 0.58f, 0.85f), false);
-            return;
-        }
-        // core tree: totals of the whole build (tree + socketed sigils) from PlayerMods
         cy -= 19f;
-        PlayerMods mods = PlayerMods.compute(run);
-        int shown = 0;
-        for (String id : CoreTree.STAT_IDS) {
-            float v = mods.total(id);
-            if (Math.round(v) == 0) continue;
-            text(batch, game.fonts.tiny, game.loc.t("tree.short." + id), px + 12f, cy, tmp.set(0.82f, 0.76f, 0.72f, 0.94f), false);
-            String val = statValue(id, v);
-            layout.setText(game.fonts.tiny, val);
-            text(batch, game.fonts.tiny, val, px + PANEL_W - 12f - layout.width, cy, statValueColor(id, v), true);
-            cy -= 13f;
-            shown++;
+        // values: the core tree sums PlayerMods (tree + socketed sigils); weapon / rune trees their own totals
+        Map<String, Float> vals = new java.util.HashMap<>();
+        Map<String, Float> own = def.sheetStatIds != null ? TreeDef.totals(def, levels) : null;
+        if (own != null) {
+            for (Map.Entry<String, Float> e : own.entrySet()) vals.put(e.getKey(), e.getValue());
+        } else {
+            PlayerMods mods = PlayerMods.compute(run);
+            for (String id : CoreTree.STAT_IDS) vals.put(id, mods.total(id));
         }
-        text(batch, game.fonts.tiny, game.loc.f("tree.sigils.count", run.sigils.size(), SigilForms.all().length),
-                px + 12f, Math.min(cy, 233f - 34f), tmp.set(0.8f, 0.76f, 0.7f, 0.94f), false);
-        if (shown == 0 && run.sigils.isEmpty()) {
-            wrapped(batch, game.fonts.tiny, game.loc.t(def.summaryHintKey), px + 12f, cy - 3f, 180f, 11.5f,
-                    tmp.set(0.62f, 0.59f, 0.64f, 0.9f), false);
+        java.util.HashSet<String> shown = new java.util.HashSet<>();
+        float top = cy;
+        // leave the bottom strip free for the sigil counter (core) and the panning hint
+        float minY = 74f;
+        for (int b = 0; b < def.branchNameKeys.length; b++) {
+            ArrayList<String> stats = new ArrayList<>();
+            for (TreeDef.Node n : def.nodes) {
+                if (n.branch != b) continue;
+                for (String sid : n.stats) if (!stats.contains(sid)) stats.add(sid);
+            }
+            if (stats.isEmpty()) continue;
+            cy = drawSheetSection(px, cy, game.loc.t(def.branchNameKeys[b]), branchColors[b],
+                    stats.toArray(new String[0]), vals, shown, minY);
         }
-        wrapped(batch, game.fonts.tiny, game.loc.t("tree.panHint"), px + 12f, 32f, PANEL_W - 24f, 11f,
-                tmp.set(0.56f, 0.53f, 0.58f, 0.85f), false);
+        if (shown.isEmpty()) {
+            wrapped(batch, game.fonts.tiny, game.loc.t(def.summaryHintKey), px + 12f, top, PANEL_W - 24f, 11.5f,
+                    tmp.set(0.64f, 0.6f, 0.64f, 0.9f), false);
+        } else if (own == null) {
+            text(batch, game.fonts.tiny, game.loc.f("tree.sigils.count", run.sigils.size(), SigilForms.all().length),
+                    px + 12f, 52f, tmp.set(0.74f, 0.7f, 0.64f, 0.94f), false);
+        }
+        wrapList(game.fonts.tiny, game.loc.t("tree.panHint"), PANEL_W - 24f);
+        int lines = Math.min(3, wrapTmp.size());
+        float py = 23f + (lines - 1) * 11f;
+        for (int i = 0; i < lines; i++) {
+            text(batch, game.fonts.tiny, wrapTmp.get(i), px + 12f, py, tmp.set(0.56f, 0.53f, 0.58f, 0.85f), false);
+            py -= 11f;
+        }
     }
 
     private void drawNodePanel(float px, TreeDef.Node n) {

@@ -844,7 +844,7 @@
   "hero.stats": "Stats",
   "hero.stat.pace": "Speed",
   "hero.enchantHint": "The mini-slot under each piece is its enchantment (item effect).",
-  "tree.panHint": "Drag the tree with the mouse or move it with WASD / arrows",
+  "tree.panHint": "Drag with the mouse or use WASD / arrows",
   "hero.stat.projSpeed": "Bolts",
   "hero.stat.knockback": "Knock",
   "hero.stat.quickDmg": "Quick cast",
@@ -853,5 +853,13 @@
   "tree.total.projSpeed": "Projectile speed",
   "tree.total.lanceSpeed": "Lance speed",
   "tree.total.lanceLife": "Lance range",
-  "hero.stat.chargedDmg": "Charged"
+  "hero.stat.chargedDmg": "Charged",
+  "hero.sheet": "Hero sheet",
+  "hero.sec.attack": "Attack",
+  "hero.sec.defense": "Defence & resources",
+  "hero.sec.other": "Other",
+  "hero.sheetHint": "Hover or pick an item, slot or gear piece to see the details.",
+  "hero.statsEmpty": "No bonuses yet: invest orbs in the trees and gear up.",
+  "hero.statsHint": "Full sheet is in the panel on the right.",
+  "tree.moreStats": "+ {0} more"
 }

@@ -1,6 +1,6 @@
 allprojects {
     group = 'learnmagic'
-    version = '1.6.1'
+    version = '1.6.2'
 
     repositories {
         maven { url = 'https://repo1.maven.org/maven2' }
