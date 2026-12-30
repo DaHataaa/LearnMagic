@@ -127,6 +127,9 @@ public final class DesktopLauncher {
                 case "--trainDemo":
                     opt.trainDemo = true;
                     break;
+                case "--treePan":
+                    if (i + 1 < args.length) opt.treePan = args[++i];
+                    break;
                 case "--book":
                     opt.devBook = true;
                     break;

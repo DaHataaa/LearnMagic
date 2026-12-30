@@ -24,6 +24,7 @@ import com.learnmagic.gameplay.OrbCrafting;
 import com.learnmagic.gfx.Colors;
 import com.learnmagic.gfx.PixelText;
 import com.learnmagic.gfx.Draw;
+import com.learnmagic.gfx.OrbTray;
 import com.learnmagic.gfx.Fx;
 import com.learnmagic.gfx.PixelViewport;
 
@@ -383,8 +384,9 @@ public final class OrbCrucibleScreen extends ScreenAdapter {
         batch.draw(game.art.vignette, cx - viewWidth * 0.5f, 0f, viewWidth, VIEW_H);
         batch.setColor(Color.WHITE);
 
-        ctext(batch, game.fonts.title, game.loc.t("crucible.title"), cx, 336f, tmp.set(1f, 0.86f, 0.56f, 1f), true);
-        drawOrbSummary(batch, cx, 310f);
+        float trayLeft = x0 + cw - 4f - OrbTray.width(game.fonts, game.loc, game.data, game.run, true, true);
+        ctext(batch, game.fonts.title, game.loc.t("crucible.title"), (BACK_X + BACK_W + trayLeft) * 0.5f, 336f, tmp.set(1f, 0.86f, 0.56f, 1f), true);
+        drawOrbSummary(batch, x0 + cw - 4f, 350f);
 
         // rows panel
         float panelTop = ROW0_TOP + 4f, panelBottom = ROW1_TOP - ROW_H - 4f;
@@ -415,57 +417,11 @@ public final class OrbCrucibleScreen extends ScreenAdapter {
         batch.end();
     }
 
-    /** Wallet row under the title: 4 elements | orb of power (light) | dark orb (corrupted). */
-    private void drawOrbSummary(SpriteBatch batch, float cx, float y) {
-        RunState run = game.run;
-        String[] parts = new String[6];
-        Color[] cols = new Color[6];
-        for (int i = 0; i < 4; i++) {
-            String id = game.data.elements.get(i).id;
-            parts[i] = game.loc.t("element." + id) + " ×" + run.elementOrbs[i];
-            cols[i] = Colors.hex(game.data.elements.get(i).color);
-        }
-        parts[4] = game.loc.t("orb.power") + " ×" + run.powerOrbs;
-        cols[4] = LIGHT;
-        parts[5] = game.loc.t("orb.dark") + " ×" + run.darkOrbs;
-        cols[5] = DARK;
-        BitmapFont font = game.fonts.small;
-        float gap = 14f, dot = 8f, inner = 5f, group = 9f;
-        float total = measureSummary(font, parts, gap, dot, inner, group);
-        if (total > viewWidth - 16f) {
-            font = game.fonts.tiny;
-            gap = 10f;
-            dot = 7f;
-            inner = 4f;
-            group = 7f;
-            total = measureSummary(font, parts, gap, dot, inner, group);
-        }
-        float x = cx - total * 0.5f;
-        for (int i = 0; i < 6; i++) {
-            Draw.filledCircle(batch, game.art.white, x + dot * 0.5f, y - 6f, dot * 0.5f + 0.6f, tmp.set(0.05f, 0.04f, 0.06f, 0.95f));
-            Draw.filledCircle(batch, game.art.white, x + dot * 0.5f, y - 6f, dot * 0.5f - 0.8f,
-                    tmp.set(cols[i].r, cols[i].g, cols[i].b, 1f));
-            Draw.rect(batch, game.art.white, x + dot * 0.5f - 1.6f, y - 6f + 0.8f, 1.5f, 1.5f, tmp.set(1f, 0.97f, 0.88f, 0.85f));
-            if (i == 4) {
-                // divider between the elemental orbs and the two special ones
-                Draw.rect(batch, game.art.white, x - group - 1f, y - 13f, 1f, 14f, tmp.set(1f, 0.9f, 0.72f, 0.28f));
-            }
-            text(batch, font, parts[i], x + dot + inner, y,
-                    i == 5 ? tmp.set(0.9f, 0.78f, 0.98f, 0.96f) : (i == 4 ? tmp.set(1f, 0.95f, 0.82f, 0.96f) : tmp.set(0.92f, 0.88f, 0.82f, 0.95f)), true);
-            layout.setText(font, parts[i]);
-            x += dot + inner + layout.width + (i == 3 ? group + gap : gap);
-        }
+    /** Orb tray of the crucible: the same tray as the HUD / hero window, with captions, in the top-right corner. */
+    private void drawOrbSummary(SpriteBatch batch, float rightX, float topY) {
+        OrbTray.draw(batch, game.art, game.fonts, game.loc, game.data, game.run, game.run.elementId, rightX, topY, wallTime, true, true);
     }
 
-    private float measureSummary(BitmapFont font, String[] parts, float gap, float dot, float inner, float group) {
-        float total = 0f;
-        for (int i = 0; i < parts.length; i++) {
-            layout.setText(font, parts[i]);
-            total += dot + inner + layout.width;
-            if (i < parts.length - 1) total += gap + (i == 3 ? group : 0f);
-        }
-        return total;
-    }
 
     private void drawRecipeRow(SpriteBatch batch, int row) {
         float[] r = rowRect(row);

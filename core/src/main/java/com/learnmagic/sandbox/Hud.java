@@ -17,6 +17,7 @@ import com.learnmagic.gfx.Art;
 import com.learnmagic.gfx.PixelText;
 import com.learnmagic.gfx.Colors;
 import com.learnmagic.gfx.Draw;
+import com.learnmagic.gfx.OrbTray;
 import com.learnmagic.gfx.Fonts;
 import com.learnmagic.i18n.Loc;
 
@@ -313,62 +314,9 @@ public final class Hud {
     // Top-right: orb spheres
     // =========================================================================
 
-    /**
-     * Compact orb tray: all four elemental orbs (fixed order fire, water, earth, air) + the universal
-     * orb of power, as small 12x12 spheres with counts underneath. The player's own element and the
-     * orb of power are fully opaque; the other three elements are only slightly transparent (~75%),
-     * so every orb still reads as a real, useful resource. No underline or other marker: the chosen
-     * element simply stands out as the fully opaque elemental sphere, while the fixed order + hue
-     * identify every orb on any player's HUD.
-     */
+    /** The shared orb tray of the game (in-game sprites in a row, counts under them, HUD style). */
     private void drawOrbPanel(SpriteBatch batch, RunState run, String selectedElementId, float time) {
-        int elements = Math.min(4, data.elements.size());
-        // the dark orb is a rare resource: its cell appears in the tray once the hero owns at least one
-        boolean showDark = run.darkOrbs > 0;
-        float cellW = 30f;
-        float padX = 6f;
-        float divGap = 9f;
-        float ow = padX + elements * cellW + divGap + (showDark ? 2f : 1f) * cellW + padX;
-        float oh = 36f;
-        float ox = W - 8f - ow;
-        float oy = H - 8f - oh;
-        Draw.rect(batch, art.white, ox, oy, ow, oh, tmp.set(0.06f, 0.048f, 0.08f, 0.46f));
-        Draw.frame(batch, art.white, ox, oy, ow, oh, 1f, tmp.set(0.65f, 0.52f, 0.42f, 0.22f));
-
-        int frame = (int) (time * 6f);
-        float iconY = oy + oh - 4f - 12f; // 12x12 icon, 4 px top padding
-        float countTop = iconY - 2f;      // count sits right under the sphere
-
-        for (int i = 0; i < elements; i++) {
-            ElementDef def = data.elements.get(i);
-            int count = i < run.elementOrbs.length ? run.elementOrbs[i] : 0;
-            boolean selected = def.id.equals(selectedElementId);
-            // own element = fully opaque; other elements = mild transparency, never greyed out
-            float alpha = selected ? 1f : 0.75f;
-            float cx = ox + padX + i * cellW;
-            batch.setColor(1f, 1f, 1f, alpha);
-            batch.draw(art.orbRegion(def.id, frame), cx + (cellW - 12f) * 0.5f, iconY, 12f, 12f);
-            batch.setColor(Color.WHITE);
-            Color countCol = selected ? tmp.set(1f, 0.95f, 0.86f, 1f) : tmp.set(0.93f, 0.87f, 0.79f, 0.78f);
-            textCentered(batch, fonts.small, "×" + count, cx + cellW * 0.5f, countTop, countCol, true);
-        }
-
-        // divider + special orbs: the orb of power is the LIGHT one (always shown, warm ivory-gold),
-        // the corrupted dark orb appears next to it once the hero owns at least one
-        float dividerX = Math.round(ox + padX + elements * cellW + divGap * 0.5f);
-        Draw.rect(batch, art.white, dividerX, oy + 5f, 1f, oh - 10f, tmp.set(0.9f, 0.72f, 0.46f, 0.18f));
-        float px = ox + padX + elements * cellW + divGap;
-        batch.setColor(Color.WHITE);
-        batch.draw(art.orbRegion("power", frame), px + (cellW - 12f) * 0.5f, iconY, 12f, 12f);
-        textCentered(batch, fonts.small, "×" + run.powerOrbs, px + cellW * 0.5f, countTop,
-                tmp.set(1f, 0.93f, 0.74f, 1f), true);
-        if (showDark) {
-            float dx = px + cellW;
-            batch.setColor(Color.WHITE);
-            batch.draw(art.orbRegion("dark", frame), dx + (cellW - 12f) * 0.5f, iconY, 12f, 12f);
-            textCentered(batch, fonts.small, "×" + run.darkOrbs, dx + cellW * 0.5f, countTop,
-                    tmp.set(0.84f, 0.62f, 0.95f, 1f), true);
-        }
+        OrbTray.draw(batch, art, fonts, null, data, run, selectedElementId, W - 8f, H - 8f, time, false, false);
         batch.setColor(Color.WHITE);
     }
 

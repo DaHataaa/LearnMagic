@@ -27,6 +27,7 @@ import com.learnmagic.gameplay.TreeDef;
 import com.learnmagic.gameplay.WeaponTree;
 import com.learnmagic.gfx.Colors;
 import com.learnmagic.gfx.Draw;
+import com.learnmagic.gfx.OrbTray;
 import com.learnmagic.gfx.Fx;
 import com.learnmagic.gfx.PixelText;
 import com.learnmagic.gfx.PixelViewport;
@@ -338,10 +339,11 @@ public final class ShopScreen extends ScreenAdapter {
         batch.setColor(Color.WHITE);
 
         // header
-        ctext(batch, game.fonts.title, game.loc.t("shop.title"), cx, 346f, tmp.set(1f, 0.86f, 0.56f, 1f), true);
+        float trayLeft = contentX() + contentW() - 4f - OrbTray.width(game.fonts, game.loc, game.data, game.run, true, true);
+        ctext(batch, game.fonts.title, game.loc.t("shop.title"), (190f + trayLeft) * 0.5f, 346f, tmp.set(1f, 0.86f, 0.56f, 1f), true);
         drawBack();
         drawTabs();
-        drawOrbSummary(batch, cx, 298f);
+        drawOrbSummary(batch, contentX() + contentW() - 4f, 350f);
 
         // grid panel behind the cards
         int rows = (currentList().size() + 1) / 2;
@@ -395,44 +397,9 @@ public final class ShopScreen extends ScreenAdapter {
         }
     }
 
-    /** Orb wallet row: in-game orb sprites with element names and counts (the hero's own element is highlighted). */
-    private void drawOrbSummary(SpriteBatch batch, float cx, float y) {
-        RunState run = game.run;
-        int n = 5 + (run.darkOrbs > 0 ? 1 : 0);
-        String[] parts = new String[n];
-        int[] kinds = new int[n];
-        for (int i = 0; i < 4; i++) {
-            String id = i < game.data.elements.size() ? game.data.elements.get(i).id : "fire";
-            parts[i] = game.loc.t("element." + id) + " ×" + run.elementOrbs[i];
-            kinds[i] = i;
-        }
-        parts[4] = game.loc.t("orb.power") + " ×" + run.powerOrbs;
-        kinds[4] = TreeDef.POWER_SLOT;
-        if (n > 5) {
-            parts[5] = game.loc.t("orb.dark") + " ×" + run.darkOrbs;
-            kinds[5] = 5;
-        }
-        float gap = 14f, dot = 11f, inner = 4f;
-        float total = 0f;
-        for (int i = 0; i < n; i++) {
-            layout.setText(game.fonts.small, parts[i]);
-            total += dot + inner + layout.width;
-            if (i < n - 1) total += gap;
-        }
-        float x = Math.round(cx - total * 0.5f);
-        int frame = (int) (wallTime * 6f);
-        for (int i = 0; i < n; i++) {
-            String sprite = kinds[i] == TreeDef.POWER_SLOT ? "power" : (kinds[i] == 5 ? "dark" : game.data.elements.get(kinds[i]).id);
-            batch.setColor(1f, 1f, 1f, kinds[i] == 5 ? 0.92f : 1f);
-            batch.draw(game.art.orbRegion(sprite, frame), x, y - 10f, dot, dot);
-            batch.setColor(Color.WHITE);
-            boolean own = kinds[i] < 4 && run.isOwnElement(game.data.elements.get(kinds[i]).id);
-            text(batch, game.fonts.small, parts[i], x + dot + inner, y,
-                    own ? tmp.set(1f, 0.93f, 0.72f, 1f) : (kinds[i] == 5 ? tmp.set(0.9f, 0.8f, 0.98f, 0.96f) : tmp.set(0.92f, 0.88f, 0.82f, 0.95f)), true);
-            if (own) Draw.rect(batch, game.art.white, x + 1f, y - 13f, dot - 2f, 1f, tmp.set(1f, 0.84f, 0.5f, 0.8f));
-            layout.setText(game.fonts.small, parts[i]);
-            x += dot + inner + layout.width + gap;
-        }
+    /** Orb tray in the top-right corner: the same tray as the HUD / hero window, with tiny orb captions. */
+    private void drawOrbSummary(SpriteBatch batch, float rightX, float topY) {
+        OrbTray.draw(batch, game.art, game.fonts, game.loc, game.data, game.run, game.run.elementId, rightX, topY, wallTime, true, true);
     }
 
     /** One short line of an item's bonuses, e.g. "Урон +6% · Каст +5%". */
