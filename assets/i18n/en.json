@@ -845,12 +845,13 @@
   "hero.stat.pace": "Speed",
   "hero.enchantHint": "The mini-slot under each piece is its enchantment (item effect).",
   "tree.panHint": "Drag the tree with the mouse or move it with WASD / arrows",
-  "hero.stat.projSpeed": "Projectiles",
-  "hero.stat.knockback": "Knockback",
+  "hero.stat.projSpeed": "Bolts",
+  "hero.stat.knockback": "Knock",
   "hero.stat.quickDmg": "Quick cast",
   "hero.stat.blastRange": "Range",
   "tree.total.pace": "Move speed",
   "tree.total.projSpeed": "Projectile speed",
   "tree.total.lanceSpeed": "Lance speed",
-  "tree.total.lanceLife": "Lance range"
+  "tree.total.lanceLife": "Lance range",
+  "hero.stat.chargedDmg": "Charged"
 }

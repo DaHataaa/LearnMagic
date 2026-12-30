@@ -411,7 +411,7 @@ public final class TreeScreen extends ScreenAdapter {
     }
 
     private float colAW() {
-        return Math.max(96f, Math.min(116f, Math.round(mainW() * 0.27f)));
+        return Math.max(100f, Math.min(118f, Math.round(mainW() * 0.28f)));
     }
 
     private float colCW() {
@@ -487,14 +487,18 @@ public final class TreeScreen extends ScreenAdapter {
     }
 
     // --- right column: the hero and, next to him, the armour column (head, body, legs, boots) ---
-    private static final float ARMOR_H = 30f, ARMOR_STEP = 54f, MINI_SZ = 18f;
+    private static final float ARMOR_H = 36f, ARMOR_STEP = 60f, MINI_SZ = 18f;
+
+    private float heroPreviewX() {
+        return colCX() + 4f;
+    }
 
     private float armorColX() {
-        return colCX() + 6f + heroPreviewW() + 5f;
+        return colCX() + 4f + heroPreviewW() + 3f;
     }
 
     private float armorColW() {
-        return colCW() - 6f - heroPreviewW() - 5f - 6f;
+        return colCW() - 4f - heroPreviewW() - 3f - 3f;
     }
 
     /** Armour slot cell rect {x, y, w, h} for slot 0..3 (head, body, legs, boots), top to bottom. */
@@ -907,7 +911,7 @@ public final class TreeScreen extends ScreenAdapter {
 
     /** Learned-item row in the slot panel {x, y, w, h}. */
     private float[] slotRowRect(int i) {
-        float top = 196f - i * 25f;
+        float top = 174f - i * 25f;
         return new float[]{panelX() + 10f, top - 23f, PANEL_W - 20f, 23f};
     }
 
@@ -2162,12 +2166,22 @@ public final class TreeScreen extends ScreenAdapter {
         }
         float v = mods.total(statId);
         if (Math.round(v) == 0) return false;
-        String label = game.loc.t("hero.stat." + statId);
-        if (label.equals("hero.stat." + statId)) label = totalLabel(statId);
-        text(batch, game.fonts.tiny, label, x, y, tmp.set(0.76f, 0.72f, 0.68f, 0.92f), false);
+        String hk = "hero.stat." + statId;
+        String label = game.loc.t(hk);
+        if (label.equals(hk)) label = game.loc.t("tree.short." + statId);
         String val = statText(statId, v);
         layout.setText(game.fonts.tiny, val);
-        text(batch, game.fonts.tiny, val, x + w - layout.width, y, statTextColor(statId, v), false);
+        float vw = layout.width;
+        layout.setText(game.fonts.tiny, label);
+        if (layout.width + vw + 5f > w) {
+            // too long for the narrow stats column: try the descriptive label, otherwise skip the line
+            String alt = totalLabel(statId);
+            layout.setText(game.fonts.tiny, alt);
+            if (alt.equals(label) || layout.width + vw + 5f > w) return false;
+            label = alt;
+        }
+        text(batch, game.fonts.tiny, label, x, y, tmp.set(0.76f, 0.72f, 0.68f, 0.92f), false);
+        text(batch, game.fonts.tiny, val, x + w - vw, y, statTextColor(statId, v), false);
         return true;
     }
 
@@ -2193,7 +2207,7 @@ public final class TreeScreen extends ScreenAdapter {
         text(batch, game.fonts.tiny, game.loc.t("hero.card"), cx0 + 6f, top - 6f, tmp.set(0.9f, 0.8f, 0.6f, 0.95f), true);
         float s = heroScale();
         float hw = heroPreviewW(), hh = heroPreviewH();
-        float hx = Math.round(cx0 + 6f), hy = Math.round(top - 16f - hh);
+        float hx = Math.round(heroPreviewX()), hy = Math.round(top - 16f - hh);
         float hcx = hx + hw * 0.5f, hcy = hy + hh * 0.5f;
         batch.setColor(1f, 1f, 1f, 0.55f);
         batch.draw(game.art.shadow, hcx - hw * 0.46f, hy - hh * 0.11f, hw * 0.92f, hh * 0.24f);
@@ -2342,16 +2356,18 @@ public final class TreeScreen extends ScreenAdapter {
                 : (hov ? tmp.set(0.84f, 0.76f, 0.62f, 0.65f) : tmp.set(0.52f, 0.45f, 0.42f, 0.34f)));
         String id = Items.equippedArmor(game.run, s);
         Items.Def d = Items.byId(id);
+        // line 1: small icon + the armour slot name
         if (d != null) {
             Color tint = tmp.set(Colors.hex(d.tintHex));
-            TreeIcons.draw(batch, game.art.white, d.icon, Math.round(r[0] + 3f), Math.round(r[1] + 10f), tint,
+            TreeIcons.draw(batch, game.art.white, d.icon, Math.round(r[0] + 3f), Math.round(r[1] + 23f), tint,
                     tmp2.set(Math.min(1f, tint.r * 1.2f + 0.12f), Math.min(1f, tint.g * 1.2f + 0.12f), Math.min(1f, tint.b * 1.2f + 0.12f), 1f));
         } else {
-            text(batch, game.fonts.tiny, "—", r[0] + 7f, r[1] + 16f, tmp.set(0.45f, 0.42f, 0.46f, 0.9f), false);
+            text(batch, game.fonts.tiny, "—", r[0] + 7f, r[1] + 32f, tmp.set(0.45f, 0.42f, 0.46f, 0.9f), false);
         }
-        text(batch, game.fonts.tiny, game.loc.t("hero.armor." + Items.ARMOR_SLOT_IDS[s]), r[0] + 17f, r[1] + 23f,
+        text(batch, game.fonts.tiny, game.loc.t("hero.armor." + Items.ARMOR_SLOT_IDS[s]), r[0] + 16f, r[1] + 33f,
                 d != null ? tmp.set(0.82f, 0.76f, 0.66f, 0.95f) : tmp.set(0.6f, 0.57f, 0.6f, 0.9f), false);
-        text(batch, game.fonts.tiny, d != null ? game.loc.t(d.shortKey) : game.loc.t("slots.empty"), r[0] + 17f, r[1] + 12f,
+        // line 2: the piece itself (full cell width, so long names fit on narrow windows too)
+        text(batch, game.fonts.tiny, d != null ? game.loc.t(d.shortKey) : game.loc.t("slots.empty"), r[0] + 4f, r[1] + 16f,
                 d != null ? tmp.set(1f, 0.93f, 0.82f, 0.98f) : tmp.set(0.5f, 0.47f, 0.5f, 0.85f), d != null);
     }
 
@@ -2597,6 +2613,14 @@ public final class TreeScreen extends ScreenAdapter {
                 return;
             }
         }
+        if (hoverGear >= 0 && selectedGear < 0) {
+            // hovering a weapon cell, an armour cell or its enchant mini-slot shows the piece card right away
+            String id = hoverGear == 4 ? Items.equippedWeapon(game.run) : Items.equippedArmor(game.run, hoverGear);
+            if (id != null && Items.byId(id) != null) {
+                drawItemPanel(px, id, true);
+                return;
+            }
+        }
         if (hoverGearRow >= 0 && selectedGear >= 0) {
             // preview of the hovered weapon / armour row
             String id;
@@ -2666,9 +2690,13 @@ public final class TreeScreen extends ScreenAdapter {
         float cy = 233f;
         text(batch, game.fonts.small, game.loc.f(runes ? "slots.slotRune" : "slots.slotSpell", k + 1), px + 12f, cy,
                 tmp.set(0.88f, 0.78f, 0.58f, 0.95f), false);
-        text(batch, game.fonts.body, cur != null ? idName(cur) : game.loc.t("slots.empty"), px + 12f, cy - 20f,
+        // current spell / rune name: body type when it fits the panel, otherwise the small type
+        String curName = cur != null ? idName(cur) : game.loc.t("slots.empty");
+        layout.setText(game.fonts.body, curName);
+        BitmapFont curFont = layout.width <= PANEL_W - 24f ? game.fonts.body : game.fonts.small;
+        text(batch, curFont, curName, px + 12f, cy - 20f,
                 cur != null ? tmp.set(1f, 0.93f, 0.82f, 1f) : tmp.set(0.72f, 0.68f, 0.72f, 0.95f), true);
-        text(batch, game.fonts.tiny, game.loc.t("hero.slotPick"), px + 12f, 200f, tmp.set(0.74f, 0.7f, 0.64f, 0.92f), false);
+        text(batch, game.fonts.tiny, game.loc.t("hero.slotPick"), px + 12f, 189f, tmp.set(0.74f, 0.7f, 0.64f, 0.92f), false);
         ArrayList<String> known = knownFor(runes);
         for (int i = 0; i < known.size() && i < 5; i++) drawSlotRow(i, known.get(i), cur);
         if (known.size() < 2) {
@@ -2698,15 +2726,20 @@ public final class TreeScreen extends ScreenAdapter {
         } else if (rn != null) {
             Draw.pixelPath(batch, game.art.white, rn.glyph, rn.glyph.length, icx, icy - 1f, 15f, 1, tmp.set(1f, 0.82f, 0.56f, 0.95f));
         }
-        // name: small when it fits, tiny otherwise
-        layout.setText(game.fonts.small, idName(id));
-        BitmapFont f = layout.width <= r[2] - 52f ? game.fonts.small : game.fonts.tiny;
-        text(batch, f, idName(id), r[0] + 25f, f == game.fonts.small ? r[1] + 16f : r[1] + 15f,
-                hov ? tmp.set(1f, 0.94f, 0.78f, 1f) : tmp.set(0.93f, 0.89f, 0.83f, 0.96f), hov);
-        if (inSlot) {
-            String tag = game.loc.t("slots.inslotShort");
+        // name: small when it fits beside the "in slot" tag, tiny otherwise
+        String tag = inSlot ? game.loc.t("slots.inslotShort") : null;
+        float tagW = 0f;
+        if (tag != null) {
             layout.setText(game.fonts.tiny, tag);
-            text(batch, game.fonts.tiny, tag, r[0] + r[2] - 6f - layout.width, r[1] + 8f, tmp.set(1f, 0.86f, 0.56f, 0.95f), false);
+            tagW = layout.width;
+        }
+        String nm = idName(id);
+        layout.setText(game.fonts.small, nm);
+        BitmapFont f = layout.width <= r[2] - 25f - (tag != null ? tagW + 12f : 8f) ? game.fonts.small : game.fonts.tiny;
+        text(batch, f, nm, r[0] + 25f, f == game.fonts.small ? r[1] + 16f : r[1] + 15f,
+                hov ? tmp.set(1f, 0.94f, 0.78f, 1f) : tmp.set(0.93f, 0.89f, 0.83f, 0.96f), hov);
+        if (tag != null) {
+            text(batch, game.fonts.tiny, tag, r[0] + r[2] - 6f - tagW, r[1] + 8f, tmp.set(1f, 0.86f, 0.56f, 0.95f), false);
         }
     }
 
@@ -2722,7 +2755,8 @@ public final class TreeScreen extends ScreenAdapter {
         }
         text(batch, game.fonts.tiny, game.loc.t("weapon.panel.switch"), px + 12f, gearRowsTop() + 13f, tmp.set(0.86f, 0.76f, 0.56f, 0.95f), false);
         ArrayList<String> rows = weaponRows();
-        for (int i = 0; i < rows.size(); i++) drawGearRow(i, rows.get(i), i);
+        // context 4 = the weapon list (equipped weapon shows "в руках", the rest "в сумке" / "нет")
+        for (int i = 0; i < rows.size(); i++) drawGearRow(i, rows.get(i), 4);
     }
 
     private void drawArmorPanel(float px, int slot) {
@@ -2791,7 +2825,11 @@ public final class TreeScreen extends ScreenAdapter {
         Items.Def d = Items.byId(id);
         if (d == null) return;
         float cy = 233f;
-        text(batch, game.fonts.body, game.loc.t(d.nameKey), px + 12f, cy, tmp.set(1f, 0.93f, 0.82f, 1f), true);
+        // long item names drop to the small type instead of running past the panel border
+        String itemName = game.loc.t(d.nameKey);
+        layout.setText(game.fonts.body, itemName);
+        BitmapFont nameFont = layout.width <= PANEL_W - 24f ? game.fonts.body : game.fonts.small;
+        text(batch, nameFont, itemName, px + 12f, cy, tmp.set(1f, 0.93f, 0.82f, 1f), true);
         String kindKey = d.weapon() ? "hero.kind.weapon" : (d.armor() ? "hero.armor." + Items.ARMOR_SLOT_IDS[d.armorSlot] : "hero.kind.consumable");
         text(batch, game.fonts.tiny, game.loc.t(kindKey), px + 12f, cy - 17f, tmp.set(0.82f, 0.74f, 0.6f, 0.95f), false);
         cy -= 32f;

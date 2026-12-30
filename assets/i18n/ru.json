@@ -848,9 +848,10 @@
   "hero.stat.projSpeed": "Снаряды",
   "hero.stat.knockback": "Отброс",
   "hero.stat.quickDmg": "Быстр. каст",
-  "hero.stat.blastRange": "Дальность",
+  "hero.stat.blastRange": "Разлёт",
   "tree.total.pace": "Скорость шага",
   "tree.total.projSpeed": "Скорость снарядов",
   "tree.total.lanceSpeed": "Скорость копья",
-  "tree.total.lanceLife": "Дальность копья"
+  "tree.total.lanceLife": "Дальность копья",
+  "hero.stat.chargedDmg": "Заряд"
 }
