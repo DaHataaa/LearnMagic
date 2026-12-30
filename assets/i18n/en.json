@@ -861,5 +861,9 @@
   "hero.sheetHint": "Hover or pick an item, slot or gear piece to see the details.",
   "hero.statsEmpty": "No bonuses yet: invest orbs in the trees and gear up.",
   "hero.statsHint": "Full sheet is in the panel on the right.",
-  "tree.moreStats": "+ {0} more"
+  "tree.moreStats": "+ {0} more",
+  "hero.enchTitle": "Enchantments",
+  "hero.enchNone": "No armour yet — put a piece on.",
+  "hero.slotHoverHint": "Click to pick the slot and change it.",
+  "hero.slotHoverHintEmpty": "Click to pick the slot and put a spell or rune in."
 }
