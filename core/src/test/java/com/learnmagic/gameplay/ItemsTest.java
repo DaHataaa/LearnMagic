@@ -49,7 +49,7 @@ class ItemsTest {
         assertEquals(2, Items.cells(run).size());
         // fill the remaining cells with the other kinds
         String[] fill = {"bread", "oak_staff", "crystal_focus", "apprentice_hood", "sage_circlet",
-                "apprentice_robe", "warden_coat", "cloth_trousers", "rune_greaves", "travel_boots"};
+                "apprentice_robe", "warden_coat", "wind_cloak", "rune_striders", "travel_boots"};
         for (String id : fill) assertTrue(Items.add(run, id), id);
         assertEquals(12, Items.cells(run).size());
         // the bag is full: a new kind is refused, but an existing stack can still grow
@@ -75,14 +75,33 @@ class ItemsTest {
         assertEquals(1, Items.count(run, "apprentice_wand"));
         assertEquals(0, Items.count(run, "junk"));
         // wrong slot, unknown id and an item that is also in the bag are dropped from the armour
-        run.armor = new String[]{"apprentice_robe", "nonsense", "cloth_trousers", null};
-        run.inventory.add("cloth_trousers");
+        run.armor = new String[]{"apprentice_robe", "nonsense", "rune_striders"};
+        run.inventory.add("rune_striders");
         run.weaponId = "nonsense";
         Items.normalize(run);
         assertNull(Items.equippedArmor(run, 0), "a robe cannot sit in the head slot");
         assertNull(Items.equippedArmor(run, 1));
         assertNull(Items.equippedArmor(run, 2), "the same piece cannot be equipped and in the bag at once");
         assertEquals(Items.HANDS, Items.equippedWeapon(run), "unknown weapons fall back to bare hands");
+    }
+
+    @Test
+    void legacyFourSlotArmourMigratesToThreeSlots() {
+        RunState run = new RunState();
+        // old save: head, body, legs (trousers), boots; the legs slot is gone, boots move into the third slot
+        run.armor = new String[]{"apprentice_hood", "apprentice_robe", "cloth_trousers", "travel_boots"};
+        run.inventory = new ArrayList<>();
+        run.inventory.add("cloth_trousers");
+        run.inventory.add("rune_greaves");
+        run.inventory.add("apple");
+        Items.normalize(run);
+        assertEquals(3, run.armor.length);
+        assertEquals("apprentice_hood", Items.equippedArmor(run, Items.SLOT_HEAD));
+        assertEquals("apprentice_robe", Items.equippedArmor(run, Items.SLOT_BODY));
+        assertEquals("travel_boots", Items.equippedArmor(run, Items.SLOT_BOOTS));
+        assertEquals(0, Items.count(run, "cloth_trousers"), "removed trousers are dropped from the bag");
+        assertEquals(0, Items.count(run, "rune_greaves"), "removed greaves are dropped from the bag");
+        assertEquals(1, Items.count(run, Items.APPLE));
     }
 
     @Test
@@ -122,7 +141,7 @@ class ItemsTest {
         Items.add(full, "apprentice_hood");
         assertTrue(Items.equipArmor(full, "apprentice_hood"));
         String[] kinds = {"bread", "apprentice_wand", "oak_staff", "crystal_focus", "sage_circlet", "apprentice_robe",
-                "warden_coat", "cloth_trousers", "rune_greaves", "travel_boots", "ember_boots", Items.APPLE};
+                "warden_coat", "wind_cloak", "rune_striders", "travel_boots", "ember_boots", Items.APPLE};
         for (String id : kinds) assertTrue(Items.add(full, id));
         assertEquals(12, Items.cells(full).size());
         assertFalse(Items.unequipArmor(full, Items.SLOT_HEAD), "no free cell for the hood");
@@ -140,26 +159,29 @@ class ItemsTest {
         assertEquals(5f, m.castSpeedPct, 1e-5f);
         assertEquals(1.06f, m.damageMul(), 1e-5f);
         assertEquals(1.05f, m.castSpeedMul(), 1e-5f);
-        // armour: robe (+8 HP, +5% damage), hood (+6 mana, +5% cast), trousers (+4 HP, +6% pace)
-        for (String id : new String[]{"apprentice_robe", "apprentice_hood", "cloth_trousers"}) {
+        // armour: robe (+8 HP, +5% damage), hood (+6 mana, +5% cast), travel boots (-5% mana cost, +4% pace)
+        for (String id : new String[]{"apprentice_robe", "apprentice_hood", "travel_boots"}) {
             Items.add(run, id);
             assertTrue(Items.equipArmor(run, id), id);
         }
         m = PlayerMods.compute(run);
-        assertEquals(12f, m.maxHp, 1e-5f);
+        assertEquals(8f, m.maxHp, 1e-5f);
         assertEquals(6f, m.maxMana, 1e-5f);
         assertEquals(11f, m.damagePct, 1e-5f);
         assertEquals(10f, m.castSpeedPct, 1e-5f);
-        assertEquals(6f, m.pacePct, 1e-5f);
-        assertEquals(1.06f, m.moveSpeedMul(), 1e-5f);
-        // effects: warden coat (guard 10% -> 10% less damage taken), rune greaves (dash), crystal focus (charged, thrift)
+        assertEquals(4f, m.pacePct, 1e-5f);
+        assertEquals(5f, m.manaCostPct, 1e-5f);
+        assertEquals(0.95f, m.manaCostMul(), 1e-5f);
+        assertEquals(1.04f, m.moveSpeedMul(), 1e-5f);
+        // effects: warden coat (guard 10% -> 10% less damage taken, +14 HP), rune striders (dash, +6 HP), crystal focus
         Items.add(run, "warden_coat");
         assertTrue(Items.equipArmor(run, "warden_coat"));
-        Items.add(run, "rune_greaves");
-        assertTrue(Items.equipArmor(run, "rune_greaves"));
+        Items.add(run, "rune_striders");
+        assertTrue(Items.equipArmor(run, "rune_striders"));
         m = PlayerMods.compute(run);
         assertEquals(10f, m.guardPct, 1e-5f);
         assertEquals(0.90f, m.damageTakenMul(), 1e-5f);
+        assertEquals(20f, m.maxHp, 1e-5f);
         assertEquals(15f, m.weapon.dashPts, 1e-5f);
         assertEquals(0.85f, m.weapon.dashCooldownMul(), 1e-5f);
         Items.add(run, "crystal_focus");
@@ -217,7 +239,7 @@ class ItemsTest {
                 need(root, lang, d.nameKey, d.shortKey, d.descKey);
                 if (d.effectKey != null) need(root, lang, d.effectKey);
             }
-            for (String eff : new String[]{"clarity", "resonance", "channel", "warden", "lightStep", "readiness", "focus", "spurt"}) {
+            for (String eff : new String[]{"clarity", "resonance", "channel", "warden", "gale", "focus", "spurt", "readiness"}) {
                 need(root, lang, "item.effect." + eff);
             }
         }

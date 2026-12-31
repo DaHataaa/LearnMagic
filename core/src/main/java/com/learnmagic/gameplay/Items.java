@@ -10,7 +10,7 @@ import java.util.Map;
 /**
  * Items of a run: weapons, armour pieces and stackable consumables, plus the small bag and
  * the equipment rules. State lives in {@link RunState#inventory} (item ids in pickup order),
- * {@link RunState#weaponId} and {@link RunState#armor} (four slots: head, body, legs, boots),
+ * {@link RunState#weaponId} and {@link RunState#armor} (three slots: head, body, feet/boots),
  * so old saves load as-is: the starter weapon is bare hands ({@code "hands"}, never stored in
  * the bag) and every armour slot starts empty.
  *
@@ -23,9 +23,9 @@ import java.util.Map;
 public final class Items {
     public static final int CAPACITY = 12;
     public static final int MAX_STACK = 8;
-    public static final int ARMOR_SLOTS = 4;
-    public static final int SLOT_HEAD = 0, SLOT_BODY = 1, SLOT_LEGS = 2, SLOT_BOOTS = 3;
-    public static final String[] ARMOR_SLOT_IDS = {"head", "body", "legs", "boots"};
+    public static final int ARMOR_SLOTS = 3;
+    public static final int SLOT_HEAD = 0, SLOT_BODY = 1, SLOT_BOOTS = 2;
+    public static final String[] ARMOR_SLOT_IDS = {"head", "body", "boots"};
     public static final String HANDS = "hands";
     public static final int KIND_WEAPON = 0, KIND_ARMOR = 1, KIND_CONSUMABLE = 2;
     public static final String APPLE = "apple", BREAD = "bread";
@@ -35,7 +35,7 @@ public final class Items {
         public final String id;
         public final String nameKey, shortKey, descKey, icon, tintHex;
         public final int kind;
-        /** Armour slot index 0..3 for armour, -1 otherwise. */
+        /** Armour slot index 0..2 for armour, -1 otherwise. */
         public final int armorSlot;
         public final int maxStack;
         public final String[] stats;
@@ -104,16 +104,15 @@ public final class Items {
                     new String[]{HP, DMG}, new float[]{8f, 5f}),
             new Def("warden_coat", KIND_ARMOR, SLOT_BODY, 1, "coat", "#a09aa8", 0, "item.effect.warden",
                     new String[]{HP, GUARD}, new float[]{14f, 10f}),
-            // ---- armour: legs ----
-            new Def("cloth_trousers", KIND_ARMOR, SLOT_LEGS, 1, "trousers", "#b08a5c", 4, "item.effect.lightStep",
-                    new String[]{HP, PACE}, new float[]{4f, 6f}),
-            new Def("rune_greaves", KIND_ARMOR, SLOT_LEGS, 1, "greaves", "#9a84c0", 0, "item.effect.readiness",
-                    new String[]{HP, DASH}, new float[]{6f, 15f}),
-            // ---- armour: boots ----
+            new Def("wind_cloak", KIND_ARMOR, SLOT_BODY, 1, "coat", "#7fb0a8", 12, "item.effect.gale",
+                    new String[]{PACE, DASH}, new float[]{8f, 10f}),
+            // ---- armour: boots ("feet": one lower slot, no separate trousers) ----
             new Def("travel_boots", KIND_ARMOR, SLOT_BOOTS, 1, "boots", "#a8743f", 4, "item.effect.focus",
                     new String[]{MANA, PACE}, new float[]{5f, 4f}),
             new Def("ember_boots", KIND_ARMOR, SLOT_BOOTS, 1, "boots", "#d06a3c", 8, "item.effect.spurt",
                     new String[]{HP, CAST}, new float[]{4f, 4f}),
+            new Def("rune_striders", KIND_ARMOR, SLOT_BOOTS, 1, "boots", "#9a84c0", 0, "item.effect.readiness",
+                    new String[]{HP, DASH}, new float[]{6f, 15f}),
             // ---- consumables: stack up to 8; the permanent bonuses have their own small limits ----
             new Def(APPLE, KIND_CONSUMABLE, -1, MAX_STACK, "apple", "#e2604a", 2, null, null, null),
             new Def(BREAD, KIND_CONSUMABLE, -1, MAX_STACK, "bread", "#e2b45a", 2, null, null, null),
@@ -272,7 +271,17 @@ public final class Items {
     private static void ensureArmor(RunState run) {
         if (run.armor == null || run.armor.length != ARMOR_SLOTS) {
             String[] a = new String[ARMOR_SLOTS];
-            if (run.armor != null) for (int i = 0; i < Math.min(a.length, run.armor.length); i++) a[i] = run.armor[i];
+            if (run.armor != null) {
+                if (run.armor.length >= 4) {
+                    // legacy four-slot save (head, body, legs, boots): the legs/trousers slot is gone,
+                    // the boots move into the third slot
+                    a[SLOT_HEAD] = run.armor[0];
+                    a[SLOT_BODY] = run.armor[1];
+                    a[SLOT_BOOTS] = run.armor[3];
+                } else {
+                    for (int i = 0; i < Math.min(a.length, run.armor.length); i++) a[i] = run.armor[i];
+                }
+            }
             run.armor = a;
         }
     }

@@ -264,8 +264,8 @@ class TeachingTest {
                 "seal.kind.spell", "seal.kind.rune", "seal.difficulty", "seal.cost.dark", "seal.state.known",
                 "seal.state.here", "seal.btn.cognize", "seal.need.element", "seal.need.prev", "seal.need.dark",
                 "seal.need.desk.spell", "seal.need.desk.rune", "seal.hint.trace", "seal.result.ok", "seal.result.fail",
-                "seal.toast.learned", "seal.belt.spells", "seal.belt.runes", "seal.belt.hint.spells", "seal.belt.hint.runes",
-                "desk.weapon.banner", "desk.runes.banner", "desk.weapon.here", "desk.runes.here", "desk.weapon.other", "desk.runes.other",
+                "seal.toast.learned", "confirm.title", "confirm.yes", "confirm.no", "confirm.buy", "confirm.socket",
+                "confirm.unsocket", "confirm.cognize", "tree.need.teacher", "tree.btn.teacher",
                 "hero.title", "hero.bag", "hero.totals", "hero.slotPick"
         };
         for (String lang : new String[]{"ru", "en"}) {

@@ -982,7 +982,7 @@ public final class InteriorScreen extends ScreenAdapter {
      */
     private void openChest(String chestName, InteriorMap.Prop chest) {
         String item = "chest_forge".equals(chestName) ? "crystal_focus"
-                : ("chest_training".equals(chestName) ? "warden_coat" : "rune_greaves");
+                : ("chest_training".equals(chestName) ? "warden_coat" : "rune_striders");
         noticeSpeakerKey = "prop.chest.name";
         noticeTextOverride = null;
         noticeTimer = 4.6f;

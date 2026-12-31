@@ -76,8 +76,6 @@ public final class LaunchOptions {
     public String giveItems;
     /** Dev: training-dummy practice auto-casts spells at the dummy (screenshots). */
     public boolean trainDemo;
-    /** Dev: initial pan of the tree layer in the hero window (x,y, screenshots of the panned tree). */
-    public String treePan;
     /** Dev: open the Book of Knowledge overlay right away in the library (screenshots). */
     public boolean devBook;
     /** Dev: shop screen auto-buys an apple and a loaf of bread once (screenshots). */

@@ -386,7 +386,7 @@ public final class OrbCrucibleScreen extends ScreenAdapter {
 
         String title = game.loc.t("crucible.title");
         layout.setText(game.fonts.title, title);
-        float trayLeft = viewWidth - 8f - OrbTray.width(game.data, game.run);
+        float trayLeft = viewWidth - 8f - OrbTray.width(game.data);
         float titleCx = cx();
         if (titleCx + layout.width * 0.5f > trayLeft - 8f) titleCx = trayLeft - 8f - layout.width * 0.5f;
         if (titleCx - layout.width * 0.5f < BACK_X + BACK_W + 6f) titleCx = BACK_X + BACK_W + 6f + layout.width * 0.5f;

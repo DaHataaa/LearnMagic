@@ -140,7 +140,7 @@ class TownMechanicsTest {
         // every sold item has a unique id and a place in the registry
         for (Items.Def d : ShopItems.goods()) assertNotNull(Items.byId(d.id));
         for (Items.Def d : ShopItems.gear()) assertNotNull(Items.byId(d.id));
-        // the weapons come before the armour in the gear tab (weapons first, then head, body, legs, boots)
+        // the weapons come before the armour in the gear tab (weapons first, then head, body, feet)
         assertTrue(gear.get(0).weapon() && gear.get(1).weapon());
     }
 

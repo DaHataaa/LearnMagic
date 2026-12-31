@@ -316,8 +316,8 @@ class RuneTreeTest {
     void runeTreeTextsExistInBothLanguages() {
         String[] fixed = {
                 "rune.title", "rune.summary", "rune.summary.hint", "rune.root.name", "rune.root.desc",
-                "tree.tab.runes", "pause.tree", "rune.branch.wave", "seal.belt.runes", "seal.btn.cognize",
-                "seal.state.known", "seal.state.here", "seal.need.prev", "desk.runes.here"
+                "tree.tab.runes", "pause.tree", "rune.branch.wave", "seal.btn.cognize",
+                "seal.state.known", "seal.state.here", "seal.need.prev", "tree.need.teacher"
         };
         for (String lang : new String[]{"ru", "en"}) {
             JsonValue root = readJson("/i18n/" + lang + ".json");

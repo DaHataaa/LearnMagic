@@ -7,7 +7,7 @@ import com.learnmagic.core.RunState;
 import com.learnmagic.gameplay.Items;
 
 /**
- * Armour on the hero sprite: the equipped head, body, legs and boots pieces are drawn as small
+ * Armour on the hero sprite: the equipped head, body and boots pieces are drawn as small
  * pixel overlays aligned with the 16x20 hero frame. The same call serves the world (one sprite
  * pixel = 1 world unit) and the big hero preview of the hero window (one sprite pixel = 4 px).
  */
@@ -21,14 +21,11 @@ public final class HeroLook {
      */
     public static void drawArmor(SpriteBatch batch, TextureRegion white, float x, float y, float px, RunState run, Color tmp) {
         if (run == null) return;
-        int[] order = {Items.SLOT_LEGS, Items.SLOT_BOOTS, Items.SLOT_BODY, Items.SLOT_HEAD};
+        int[] order = {Items.SLOT_BOOTS, Items.SLOT_BODY, Items.SLOT_HEAD};
         for (int slot : order) {
             String id = Items.equippedArmor(run, slot);
             if (id == null) continue;
-            if (slot == Items.SLOT_LEGS) {
-                rect(batch, white, x, y, px, 5, 16, 2, 2, tint(id, 1f, 0f, 0.94f, tmp));
-                rect(batch, white, x, y, px, 9, 16, 2, 2, tint(id, 1f, 0f, 0.94f, tmp));
-            } else if (slot == Items.SLOT_BOOTS) {
+            if (slot == Items.SLOT_BOOTS) {
                 rect(batch, white, x, y, px, 4, 17, 3, 2, tint(id, 0.95f, 0f, 0.96f, tmp));
                 rect(batch, white, x, y, px, 9, 17, 3, 2, tint(id, 0.95f, 0f, 0.96f, tmp));
                 rect(batch, white, x, y, px, 4, 18, 3, 1, tint(id, 0.55f, 0f, 0.96f, tmp));

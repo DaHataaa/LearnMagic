@@ -342,7 +342,7 @@ public final class ShopScreen extends ScreenAdapter {
         // title in the middle; it slides left if it would touch the orb tray in the top-right corner
         String title = game.loc.t("shop.title");
         layout.setText(game.fonts.title, title);
-        float trayLeft = viewWidth - 8f - OrbTray.width(game.data, game.run);
+        float trayLeft = viewWidth - 8f - OrbTray.width(game.data);
         float titleCx = cx();
         if (titleCx + layout.width * 0.5f > trayLeft - 8f) titleCx = trayLeft - 8f - layout.width * 0.5f;
         ctext(batch, game.fonts.title, title, titleCx, 346f, tmp.set(1f, 0.86f, 0.56f, 1f), true);

@@ -359,7 +359,7 @@ class CoreTreeTest {
                 "tree.noFreeSigils", "tree.root.name", "tree.root.desc", "tree.toast.bought", "tree.toast.max",
                 "tree.toast.locked", "tree.toast.noOrbs", "tree.toast.socketed", "tree.toast.unsocketed",
                 "tree.toast.socketTaken", "pause.tree", "act.tree", "prop.altar.name", "prop.altar.chosen", "act.altar",
-                "hero.title", "hero.slots", "hero.gear", "hero.bag", "seal.btn.cognize",
+                "hero.title", "hero.slots", "hero.bag", "seal.btn.cognize",
                 "dlg.director.tree.t", "dlg.director.tree.1", "dlg.director.tree.2"
         };
         for (String lang : new String[]{"ru", "en"}) {
