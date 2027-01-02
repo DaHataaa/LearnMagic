@@ -953,6 +953,14 @@ public final class TreeScreen extends ScreenAdapter {
             else if (Gdx.input.isKeyJustPressed(Input.Keys.ENTER) || Gdx.input.isKeyJustPressed(Input.Keys.NUMPAD_ENTER)) confirmYes();
             else if (clicked) handleClick();
         } else {
+            if (Gdx.input.isKeyJustPressed(Input.Keys.TAB)) {
+                boolean back = Gdx.input.isKeyPressed(Input.Keys.SHIFT_LEFT) || Gdx.input.isKeyPressed(Input.Keys.SHIFT_RIGHT);
+                int next = Math.floorMod(activeTab + (back ? -1 : 1), TABS);
+                game.audio.play("ui_switch", 0.4f, 1.08f);
+                setTree(next);
+                toastTimer = 0f;
+                updateHover();
+            }
             if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE) || Gdx.input.isKeyJustPressed(Input.Keys.F)
                     || Gdx.input.isKeyJustPressed(Input.Keys.T)) {
                 leave();
@@ -1873,19 +1881,6 @@ public final class TreeScreen extends ScreenAdapter {
         text(batch, game.fonts.tiny, nodeName, Math.round(x - half), y + R + 15f, labelCol, owned || unlocked);
         if (!maxed) drawNodeCostTag(run, n, x, y, R, !unlocked, owned);
 
-        // "you can buy / place here" badge (right shoulder of the medallion)
-        boolean showPlus = false;
-        if (!owned && unlocked) showPlus = TreeDef.canBuy(run, levels, n) == TreeDef.RESULT_OK;
-        else if (n.socket && owned && sig == null) showPlus = !CoreTree.freeSigils(run).isEmpty();
-        if (showPlus) {
-            float bx = x + R * 0.86f, by = y + R * 0.3f;
-            float bp = 0.7f + 0.3f * pulse;
-            Draw.filledCircle(batch, game.art.white, bx, by, 6.5f, tmp.set(0.06f, 0.05f, 0.07f, 0.96f));
-            Draw.pixelCircle(batch, game.art.white, bx, by, 6f, 1, tmp.set(1f, 0.84f, 0.5f, 0.55f + 0.45f * bp));
-            int ix = Math.round(bx), iy = Math.round(by);
-            Draw.rect(batch, game.art.white, ix - 2, iy, 5f, 1f, tmp.set(1f, 0.93f, 0.74f, 1f));
-            Draw.rect(batch, game.art.white, ix, iy - 2, 1f, 5f, tmp.set(1f, 0.93f, 0.74f, 1f));
-        }
     }
 
     /** Seal status: locked, available (can be cognized but not yet), known (cognized) or active in a battle slot. */
@@ -1984,38 +1979,39 @@ public final class TreeScreen extends ScreenAdapter {
         Color glyph;
         switch (status) {
             case SEAL_ST_INSLOT:
-                rim = sc1.set(0.84f, 0.95f, 0.62f, 1f);
-                glyph = sc2.set(0.95f, 1f, 0.82f, 1f);
+                rim = sc1.set(0.74f, 0.92f, 0.52f, 1f);
+                glyph = sc2.set(0.93f, 1f, 0.8f, 1f);
                 break;
             case SEAL_ST_KNOWN:
                 rim = sc1.set(1f, 0.86f, 0.54f, 0.96f);
                 glyph = sc2.set(1f, 0.92f, 0.68f, 1f);
                 break;
             case SEAL_ST_AVAIL:
-                rim = sc1.set(sealCol.r, sealCol.g, sealCol.b, 0.72f + 0.28f * pulse);
-                glyph = sc2.set(Math.min(1f, sealCol.r + 0.22f), Math.min(1f, sealCol.g + 0.2f), Math.min(1f, sealCol.b + 0.2f), 1f);
+                rim = sc1.set(sealCol.r, sealCol.g, sealCol.b, 0.62f + 0.38f * pulse);
+                glyph = sc2.set(Math.min(1f, sealCol.r + 0.24f), Math.min(1f, sealCol.g + 0.22f), Math.min(1f, sealCol.b + 0.22f), 1f);
                 break;
             default:
-                rim = sc1.set(0.36f, 0.32f, 0.37f, 0.95f);
-                glyph = sc2.set(0.44f, 0.4f, 0.45f, 0.95f);
+                rim = sc1.set(0.3f, 0.27f, 0.32f, 0.9f);
+                glyph = sc2.set(0.4f, 0.37f, 0.42f, 0.9f);
                 break;
         }
-        // soft shadow, chamfered frame, body
+        // soft shadow, chamfered frame, body: no corner badge plaques - the state is shown by the tablet itself
         tabletShape(x + 1f, y - 1.5f, h + 1.5f, 5f, tmp.set(0f, 0f, 0f, 0.38f));
+        if (status == SEAL_ST_AVAIL) {
+            tabletShape(x, y, h + 2.5f, 5f, tmp.set(sealCol.r, sealCol.g, sealCol.b, 0.12f + 0.2f * pulse));
+        }
         tabletShape(x, y, h, 4.5f, rim);
-        Color body = status == SEAL_ST_LOCKED ? tmp.set(0.07f, 0.063f, 0.085f, 0.98f) : tmp.set(0.095f, 0.078f, 0.11f, 0.98f);
+        Color body = status == SEAL_ST_LOCKED ? tmp.set(0.062f, 0.056f, 0.075f, 0.92f) : tmp.set(0.095f, 0.078f, 0.11f, 0.98f);
         tabletShape(x, y, h - (status == SEAL_ST_LOCKED ? 1f : 2f), 3.5f, body);
         if (status != SEAL_ST_LOCKED) {
-            Draw.filledCircle(batch, game.art.white, x, y, h - 5f, tmp.set(sealCol.r, sealCol.g, sealCol.b, status == SEAL_ST_AVAIL ? 0.2f : 0.13f));
+            Draw.filledCircle(batch, game.art.white, x, y, h - 5f, tmp.set(sealCol.r, sealCol.g, sealCol.b,
+                    status == SEAL_ST_AVAIL ? 0.2f + 0.12f * pulse : 0.13f));
         }
         Draw.pixelPath(batch, game.art.white, seal.glyph, seal.glyph.length, x, y, 15f, 1, glyph);
-        // status badge in the top-right corner of the tablet
-        float bx = x + h - 3f, by = y + h - 3f;
-        Draw.filledCircle(batch, game.art.white, bx, by, 5.4f, tmp.set(0.055f, 0.045f, 0.065f, 0.97f));
-        Color badgeCol = sealStateColor(status, sc1);
-        if (status == SEAL_ST_AVAIL) badgeCol.a = 0.6f + 0.4f * pulse;
-        if (status != SEAL_ST_LOCKED) Draw.pixelCircle(batch, game.art.white, bx, by, 4.6f, 1, badgeCol);
-        drawSealStateIcon(bx, by, status, badgeCol, pulse);
+        if (status == SEAL_ST_INSLOT) {
+            // a thin green bar at the bottom edge: the knowledge stands in a battle slot
+            Draw.rect(batch, game.art.white, x - 5f, y - h - 1f, 10f, 2f, tmp.set(0.74f, 0.92f, 0.52f, 0.95f));
+        }
         if (hovered) tabletCorners(x, y, h + 3.5f, tmp.set(1f, 0.93f, 0.8f, 0.6f));
         if (selected) {
             tabletCorners(x, y, h + 4f, tmp.set(0.04f, 0.03f, 0.055f, 0.85f));
@@ -2036,12 +2032,13 @@ public final class TreeScreen extends ScreenAdapter {
         batch.setColor(Color.WHITE);
     }
 
-    /** The shelf of knowledge seals under the tabs: just the square tablets (the corner badge shows the state). */
+    /** The shelf of knowledge seals under the tabs: a compact strip with the tablets (state is drawn on the tablet). */
     private void drawSealBelt() {
         ArrayList<String> belt = beltSeals();
         if (belt.isEmpty()) return;
-        Draw.rect(batch, game.art.white, 8f, SEAL_Y - 13f, treeRight() - 8f, 26f, tmp.set(0.045f, 0.038f, 0.06f, 0.74f));
-        Draw.frame(batch, game.art.white, 8f, SEAL_Y - 13f, treeRight() - 8f, 26f, 1f, tmp.set(0.7f, 0.58f, 0.44f, 0.26f));
+        float shelfW = Math.min(treeRight() - 8f, sealX(belt.size() - 1) + SEAL_SZ * 0.5f + 8f - 8f);
+        Draw.rect(batch, game.art.white, 8f, SEAL_Y - 13f, shelfW, 26f, tmp.set(0.045f, 0.038f, 0.06f, 0.74f));
+        Draw.frame(batch, game.art.white, 8f, SEAL_Y - 13f, shelfW, 26f, 1f, tmp.set(0.7f, 0.58f, 0.44f, 0.26f));
         for (int i = 0; i < belt.size(); i++) {
             String id = belt.get(i);
             Seals.Seal seal = Seals.forId(game.data, id);
@@ -2049,18 +2046,23 @@ public final class TreeScreen extends ScreenAdapter {
             Color sealCol = sealColor(id, ca);
             drawSealTablet(i, id, seal, sealCol);
         }
-        // only a short toast (e.g. "Познано: ...") may appear on the right of the shelf; no captions or hints
-        float capX = sealX(belt.size() - 1) + SEAL_SZ * 0.5f + 9f;
-        float capW = treeRight() - capX - 4f;
-        if (capW < 40f || toastTimer <= 0f || toastText == null) return;
+        // a short toast (e.g. "Познано: ...") appears as its own pill to the right of the shelf
+        if (toastTimer <= 0f || toastText == null) return;
+        float capX = 8f + shelfW + 8f;
+        float capW = treeRight() - capX - 2f;
+        if (capW < 70f) return;
         float a = Math.min(1f, toastTimer / 0.4f);
         Color c = toastGood ? tmp.set(GOOD.r, GOOD.g, GOOD.b, a) : tmp.set(BAD.r, BAD.g, BAD.b, a);
-        wrapList(game.fonts.tiny, toastText, capW);
+        wrapList(game.fonts.tiny, toastText, capW - 14f);
         int lines = Math.min(2, wrapTmp.size());
-        float ty = lines == 1 ? SEAL_Y + 3f : SEAL_Y + 8f;
+        float th = lines == 1 ? 18f : 27f, ty0 = SEAL_Y - th * 0.5f;
+        Draw.rect(batch, game.art.white, capX, ty0, capW, th, tmp.set(0.045f, 0.038f, 0.06f, 0.86f * a));
+        Draw.frame(batch, game.art.white, capX, ty0, capW, th, 1f, toastGood
+                ? tmp.set(GOOD.r * 0.72f, GOOD.g * 0.72f, GOOD.b * 0.72f, 0.45f * a) : tmp.set(BAD.r, BAD.g, BAD.b, 0.45f * a));
+        float ty = ty0 + th - 5f;
         for (int i = 0; i < lines; i++) {
-            text(batch, game.fonts.tiny, wrapTmp.get(i), capX, ty, c, true);
-            ty -= 11f;
+            text(batch, game.fonts.tiny, wrapTmp.get(i), capX + 7f, ty, c, true);
+            ty -= 10f;
         }
     }
 
@@ -2284,8 +2286,13 @@ public final class TreeScreen extends ScreenAdapter {
         float[] r = bagCellRect(i);
         float x = r[0], y = r[1], cs = r[2];
         boolean hov = hoverBag == i && cell != null;
+        if (cell == null) {
+            // empty bag cells recede into the background instead of competing with the items
+            Draw.rect(batch, game.art.white, x, y, cs, cs, tmp.set(0.055f, 0.046f, 0.068f, 0.5f));
+            Draw.frame(batch, game.art.white, x, y, cs, cs, 1f, tmp.set(0.45f, 0.39f, 0.38f, 0.15f));
+            return;
+        }
         cellFrame(x, y, cs, cs, false, hov);
-        if (cell == null) return;
         Items.Def d = Items.byId(cell.id);
         if (d == null) return;
         Color tint = tmp.set(Colors.hex(d.tintHex));
@@ -2489,10 +2496,10 @@ public final class TreeScreen extends ScreenAdapter {
     // =========================================================================
 
     // ---- confirmation dialog ------------------------------------------------------------------
-    private static final float CF_W = 320f, CF_H = 160f, CF_BTN_W = 120f, CF_BTN_H = 24f;
+    private static final float CF_W = 320f, CF_H = 184f, CF_BTN_W = 120f, CF_BTN_H = 24f;
 
     private float confirmBtnY() {
-        return 180f - CF_H * 0.5f + 28f;
+        return 180f - CF_H * 0.5f + 22f;
     }
 
     private float confirmBtnX(int which) {
@@ -2510,11 +2517,25 @@ public final class TreeScreen extends ScreenAdapter {
         ctext(batch, game.fonts.body, game.loc.t("confirm.title"), cx, top - 16f, tmp.set(1f, 0.86f, 0.56f, 1f), true);
         Draw.rect(batch, game.art.white, left + 14f, top - 42f, CF_W - 28f, 1f, tmp.set(0.9f, 0.72f, 0.46f, 0.25f));
         wrapped(batch, game.fonts.small, confirmBody, left + 16f, top - 54f, CF_W - 32f, 15f, tmp.set(0.95f, 0.91f, 0.84f, 0.98f), false);
-        if (confirmAction == CF_BUY && confirmNode != null) drawConfirmCost(left + 16f, top - 88f, confirmNode);
+        if (confirmAction == CF_BUY && confirmNode != null) {
+            // what the upgrade gives (up to two stat lines), then the price in words and in orb chips
+            float ey = top - 78f;
+            for (int i = 0; i < confirmNode.stats.length && i < confirmNode.perLevel.length && i < 2; i++) {
+                String sid = confirmNode.stats[i];
+                float cur = statNow(sid);
+                String line = game.loc.f("tree.effect.delta", game.loc.t("tree.short." + sid), statText(sid, cur),
+                        statText(sid, cur + confirmNode.perLevel[i]));
+                text(batch, game.fonts.tiny, line, left + 16f, ey, tmp.set(0.9f, 0.86f, 0.74f, 0.96f), false);
+                ey -= 11f;
+            }
+            text(batch, game.fonts.tiny, costWords(game.run, confirmNode, false), left + 16f, top - 110f,
+                    tmp.set(0.76f, 0.72f, 0.68f, 0.95f), false);
+            drawConfirmCost(left + 16f, top - 124f, confirmNode);
+        }
         float by = confirmBtnY();
         drawPanelButtonAt(confirmBtnX(0), by, CF_BTN_W, CF_BTN_H, game.loc.t("confirm.yes"), true, hoverConfirmYes);
         drawPanelButtonAt(confirmBtnX(1), by, CF_BTN_W, CF_BTN_H, game.loc.t("confirm.no"), true, hoverConfirmNo);
-        ctext(batch, game.fonts.tiny, game.loc.t("confirm.hint"), cx, bot + 16f, tmp.set(0.64f, 0.6f, 0.64f, 0.92f), false);
+        ctext(batch, game.fonts.tiny, game.loc.t("confirm.hint"), cx, bot + 16f, tmp.set(0.7f, 0.66f, 0.7f, 0.95f), false);
     }
 
     /** Price chips of the upgrade in the confirmation dialog (orb sprites + counts on one line). */
@@ -2528,9 +2549,11 @@ public final class TreeScreen extends ScreenAdapter {
         for (int kind = 0; kind <= 4; kind++) {
             int cnt = kind < 4 ? v[kind] : n.costPower;
             if (cnt <= 0) continue;
-            drawOrb(kind, cx + 6f, top - 7f, 11f, 1f, false);
+            boolean shortOrbs = OrbTray.count(run, kind) < cnt;
+            drawOrb(kind, cx + 6f, top - 7f, 11f, shortOrbs ? 0.6f : 1f, false);
             String num = "×" + cnt;
-            text(batch, game.fonts.small, num, cx + 14f, top, tmp.set(0.96f, 0.92f, 0.84f, 0.98f), true);
+            text(batch, game.fonts.small, num, cx + 14f, top,
+                    shortOrbs ? tmp.set(BAD.r, BAD.g, BAD.b, 0.98f) : tmp.set(0.96f, 0.92f, 0.84f, 0.98f), true);
             layout.setText(game.fonts.small, num);
             cx += 14f + layout.width + 12f;
         }
@@ -2979,13 +3002,13 @@ public final class TreeScreen extends ScreenAdapter {
         text(batch, game.fonts.body, game.loc.t(Teaching.nameKey(game.data, id)), px + 12f, cy, tmp.set(1f, 0.93f, 0.82f, 1f), true);
         String sub = game.loc.t(seal.rune ? "seal.kind.rune" : "seal.kind.spell") + " · " + game.loc.t("seal.difficulty") + " " + roman(seal.tier);
         Color sc = sealColor(id, ca);
-        text(batch, game.fonts.tiny, sub, px + 12f, cy - 17f, tmp.set(Math.min(1f, sc.r * 0.9f + 0.15f), Math.min(1f, sc.g * 0.9f + 0.15f), Math.min(1f, sc.b * 0.9f + 0.15f), 0.96f), false);
+        text(batch, game.fonts.tiny, sub, px + 12f, cy - 18f, tmp.set(Math.min(1f, sc.r * 0.9f + 0.15f), Math.min(1f, sc.g * 0.9f + 0.15f), Math.min(1f, sc.b * 0.9f + 0.15f), 0.96f), false);
         // one of the four clear states: cannot cognize / can cognize / cognized / active in a battle slot
-        drawSealStatePill(px + 12f, cy - 23f, status, game.loc.t(sealStateKey(status)));
-        cy -= 43f;
-        cy = wrapped(batch, game.fonts.tiny, game.loc.t(Teaching.descKey(game.data, id)), px + 12f, cy, PANEL_W - 24f, 11.5f,
-                tmp.set(0.86f, 0.82f, 0.76f, 0.95f), false);
-        cy -= 3f;
+        drawSealStatePill(px + 12f, cy - 34f, status, game.loc.t(sealStateKey(status)));
+        cy -= 54f;
+        cy = wrapped(batch, game.fonts.small, game.loc.t(Teaching.descKey(game.data, id)), px + 12f, cy, PANEL_W - 24f, 15f,
+                tmp.set(0.9f, 0.86f, 0.8f, 0.96f), false);
+        cy -= 4f;
         SpellDef sp = Teaching.spellOrNull(game.data, id);
         RuneDef rn = Teaching.runeOrNull(game.data, id);
         String mana = sp != null ? game.loc.f("slots.mana2", Math.round(sp.quick.manaCost), Math.round(sp.charged.manaCost))
@@ -3071,7 +3094,7 @@ public final class TreeScreen extends ScreenAdapter {
         Color bc = branchColors[n.branch];
         String sub = game.loc.t(def.branchNameKeys[n.branch]) + " · "
                 + (n.socket ? game.loc.t("tree.socketType") : game.loc.f("tree.level", TreeDef.level(levels, n.id), n.maxLevel));
-        text(batch, game.fonts.tiny, sub, px + 12f, PANEL_HEAD_Y - 16f, tmp.set(bc.r * 0.92f, bc.g * 0.92f, bc.b * 0.92f, 0.95f), false);
+        text(batch, game.fonts.tiny, sub, px + 12f, PANEL_HEAD_Y - 18f, tmp.set(bc.r * 0.92f, bc.g * 0.92f, bc.b * 0.92f, 0.95f), false);
 
         if (socketOpened) {
             if (sig != null) drawSocketCard(px, n, sig);
@@ -3079,7 +3102,7 @@ public final class TreeScreen extends ScreenAdapter {
             return;
         }
 
-        float cy = wrapped(batch, game.fonts.small, game.loc.t(n.descKey), px + 12f, PANEL_HEAD_Y - 34f, PANEL_W - 24f, 16f,
+        float cy = wrapped(batch, game.fonts.small, game.loc.t(n.descKey), px + 12f, PANEL_HEAD_Y - 38f, PANEL_W - 24f, 16f,
                 tmp.set(0.93f, 0.89f, 0.83f, 0.96f), false);
         if (!n.socket) {
             int lvl = TreeDef.level(levels, n.id);
@@ -3098,9 +3121,20 @@ public final class TreeScreen extends ScreenAdapter {
                 cy -= 16f;
             }
         }
-        // price of the next level: in-game orb sprites (own element first, then extra elements, power)
+        // price of the next level: in-game orb sprites, the same price in words, and what is missing in red
         cy -= 3f;
-        cy = drawCostRow(px, cy, n) - 13f;
+        cy = drawCostRow(px, cy, n);
+        String words = costWords(run, n, false);
+        if (!words.isEmpty()) {
+            text(batch, game.fonts.tiny, words, px + 12f, cy, tmp.set(0.74f, 0.7f, 0.66f, 0.95f), false);
+            cy -= 12f;
+        }
+        String miss = costWords(run, n, true);
+        if (!miss.isEmpty()) {
+            text(batch, game.fonts.tiny, game.loc.f("tree.missing", miss), px + 12f, cy, tmp.set(BAD.r, BAD.g, BAD.b, 0.98f), false);
+            cy -= 12f;
+        }
+        cy -= 2f;
         if (!TreeDef.unlocked(levels, n)) {
             cy -= 1f;
             TreeDef.Node p = def.node(n.parent);
@@ -3128,12 +3162,12 @@ public final class TreeScreen extends ScreenAdapter {
         return PlayerMods.compute(game.run).total(statId);
     }
 
-    /** "Цена:" row in the node panel: one orb sprite + "×N" per orb kind of one level. */
+    /** "Цена:" row in the node panel: one orb sprite + "×N" per orb kind of one level (short counts in red). */
     private float drawCostRow(float px, float cy, TreeDef.Node n) {
         RunState run = game.run;
         String label = game.loc.t("tree.cost.label");
         float x0 = px + 12f, right = px + PANEL_W - 10f;
-        text(batch, game.fonts.small, label, x0, cy, tmp.set(0.74f, 0.7f, 0.66f, 0.95f), false);
+        text(batch, game.fonts.small, label, x0, cy, tmp.set(0.8f, 0.76f, 0.7f, 0.96f), false);
         layout.setText(game.fonts.small, label);
         float x = x0 + layout.width + 7f;
         float top = cy;
@@ -3149,17 +3183,33 @@ public final class TreeScreen extends ScreenAdapter {
                 top -= 21f;
                 x = x0 + 2f;
             }
-            drawOrb(kind, x + 5.5f, top - 7f, 11f, 1f, false);
+            boolean shortOrbs = OrbTray.count(run, kind) < cnt;
+            drawOrb(kind, x + 5.5f, top - 7f, 11f, shortOrbs ? 0.6f : 1f, false);
             boolean isOwn = kind == own;
-            text(batch, game.fonts.small, num, x + 12f, top, isOwn ? tmp.set(1f, 0.93f, 0.76f, 1f) : tmp.set(0.94f, 0.9f, 0.84f, 0.96f), true);
+            Color c = shortOrbs ? tmp.set(BAD.r, BAD.g, BAD.b, 0.98f)
+                    : (isOwn ? tmp.set(1f, 0.93f, 0.76f, 1f) : tmp.set(0.94f, 0.9f, 0.84f, 0.96f));
+            text(batch, game.fonts.small, num, x + 12f, top, c, true);
             x += chipW;
         }
-        if (n.hasExtraCost()) {
-            top -= 14f;
-            top = wrapped(batch, game.fonts.tiny, game.loc.t("tree.cost.mixed"), x0, top, PANEL_W - 24f, 12f,
-                    tmp.set(0.62f, 0.59f, 0.64f, 0.9f), false);
+        return top - 14f;
+    }
+
+    /**
+     * Price in words ("Вода ×2 · Земля ×1"); with {@code missing} only the shortfall is listed.
+     * Empty when the node is free.
+     */
+    private String costWords(RunState run, TreeDef.Node n, boolean missing) {
+        int[] v = TreeDef.costVector(run, n);
+        StringBuilder sb = new StringBuilder();
+        for (int kind = 0; kind <= 4; kind++) {
+            int cnt = kind < 4 ? v[kind] : n.costPower;
+            if (cnt <= 0) continue;
+            if (missing) cnt -= OrbTray.count(run, kind);
+            if (cnt <= 0) continue;
+            if (sb.length() > 0) sb.append(" · ");
+            sb.append(OrbTray.orbName(game.loc, game.data, kind)).append(" ×").append(cnt);
         }
-        return top - 2f;
+        return sb.toString();
     }
 
     private void drawActionButton(float px, TreeDef.Node n) {
